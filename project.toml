@@ -1,0 +1,37 @@
+# Ficha del proyecto: única fuente de las decisiones que el harness hace cumplir.
+# PENDIENTE = decisión sin tomar. G0 exige completar [project], [modifiers] y [data]; G2, [evaluation].
+
+[project]
+name = "sprsound-multiscale"
+package = "sprsound_multiscale"
+owner = "EdgarOmarCruzGutierrez"
+question = "¿Las características acústicas multiescala mejoran la clasificación de sonidos respiratorios pediátricos, en especial los discontinuos (crepitantes), en pacientes no vistos, frente a las 62 características espectrales convencionales?"
+archetype = "predictive"
+risk_level = "low"
+decision = "PENDIENTE"        # qué decisión cambia con el resultado, y quién la toma
+out_of_scope = "PENDIENTE"    # qué NO se va a afirmar ni construir
+
+[modifiers]
+dependence = "grouped"
+consumption = "report"
+sensitivity = "public"
+scale = "memory"
+
+[data]
+sources = "PENDIENTE"         # nombre y versión de cada fuente
+license = "PENDIENTE"         # qué permite: analizar, redistribuir, enviar a un modelo externo
+entity_key = "PENDIENTE"      # columna que identifica a la unidad independiente (paciente, cliente, sitio)
+time_key = "PENDIENTE"        # columna de tiempo, o "no aplica"
+
+# Se congela al aprobar G2. Opciones válidas para este arquetipo: .harness/archetype.toml
+[evaluation]
+unit = "PENDIENTE"            # unidad en la que se calcula la incertidumbre
+split_strategy = "PENDIENTE"
+primary_metric = "PENDIENTE"
+baselines = ["PENDIENTE"]
+uncertainty = "PENDIENTE"     # por ejemplo: bootstrap por paciente, 1000 repeticiones, 95 %
+success_threshold = "PENDIENTE"  # valor a partir del cual el resultado cambia la decisión
+holdout_max_accesses = 1
+
+[reproducibility]
+seed = 42

@@ -1,0 +1,8 @@
+{
+  "Read": {"type": "object", "required": ["file_path"], "properties": {"file_path": {"type": "string", "minLength": 1}}},
+  "Write": {"type": "object", "required": ["file_path", "content"], "properties": {"file_path": {"type": "string", "minLength": 1}, "content": {"type": "string"}}},
+  "Edit": {"type": "object", "required": ["file_path", "old_string", "new_string"], "properties": {"file_path": {"type": "string", "minLength": 1}, "old_string": {"type": "string"}, "new_string": {"type": "string"}}},
+  "Bash": {"type": "object", "required": ["command"], "properties": {"command": {"type": "string", "minLength": 1}}},
+  "Grep": {"type": "object", "required": ["pattern"], "properties": {"pattern": {"type": "string", "minLength": 1}}},
+  "Glob": {"type": "object", "required": ["pattern"], "properties": {"pattern": {"type": "string", "minLength": 1}}}
+}

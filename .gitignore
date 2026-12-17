@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.ipynb_checkpoints/
+
+# Entornos y secretos. La plantilla .env.example SÍ se versiona.
+.venv/
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+
+# Datos: nunca al repositorio. Sí los manifiestos (hashes, sin registros).
+data/**
+!data/**/
+!data/**/.gitkeep
+!data/manifests/*.json
+artifacts/
+
+# Registro de acciones de los agentes: puede contener comandos privados
+.harness/audit_log*.jsonl
+
+# Corridas de evals: se conserva solo el resumen
+evals/results/*
+!evals/results/.gitkeep
+!evals/results/latest.json
+
+# Sistema y herramientas locales
+.DS_Store
+.vscode/
+.idea/
+.claude/settings.local.json
+.claude/worktrees/
+
+# Antecedentes: trabajo de equipo y plan de investigación sin publicar. Solo locales.
+docs/antecedentes/
+notebooks/00_antecedentes/

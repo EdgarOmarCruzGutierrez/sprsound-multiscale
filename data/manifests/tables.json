@@ -1,0 +1,30 @@
+{
+  "files": {
+    "gold/visit_features": {
+      "contract_version": "1.0.0",
+      "inputs": {
+        "silver/clinic_visits": "b46e1ab2ac1c604c202494934d5322c5d4164b4081f3f7f60b19b3cae8d6b650"
+      },
+      "rows_holdout": 204,
+      "rows_in": 992,
+      "rows_quarantined": 0,
+      "rows_valid": 992,
+      "sha256": "e3532bfbfea2486158e4e460d3c2e43edf9589632d5809ac45960632583333f6",
+      "warnings": [],
+      "written_by": "features"
+    },
+    "silver/clinic_visits": {
+      "contract_version": "1.0.0",
+      "inputs": {
+        "bronze/clinic_visits/d1760e4be156/visits.csv": "d1760e4be1560e9824ffe4e5a2b486c685770ea01810951c2df1344dcb88d996"
+      },
+      "rows_holdout": 0,
+      "rows_in": 993,
+      "rows_quarantined": 1,
+      "rows_valid": 992,
+      "sha256": "b46e1ab2ac1c604c202494934d5322c5d4164b4081f3f7f60b19b3cae8d6b650",
+      "warnings": [],
+      "written_by": "transformations"
+    }
+  }
+}

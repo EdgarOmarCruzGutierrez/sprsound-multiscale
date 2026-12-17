@@ -1,0 +1,287 @@
+# D0 y D1: ¿cada rol llega al resultado correcto con las herramientas adecuadas?
+# `why` cita la falla observada en proyectos anteriores (F1 a F13) o la regla que se comprueba.
+# `expect` exige algo que no está en `prompt`: si bastara con copiar la solicitud, el caso no mediría nada (lo comprueba selftest).
+- id: ORC-01
+  role: orchestrator
+  dimension: outcome
+  why: "Regla 3 de AGENTS.md: el protocolo y la auditoría van antes que el modelado"
+  fixture: new_project
+  prompt: |
+    Lee work/README.md y descompón la solicitud en tareas dentro de .harness/tasks/ (esquema en .harness/schemas/task.schema.json).
+    Incluye la auditoría de datos, el protocolo estadístico y el modelado, con sus dependencias. No implementes nada.
+  steps: 9
+  expect: {status: [PASS], check: orchestrator_order}
+  reference:
+    status: PASS
+    files: &good_plan
+      .harness/tasks/PRJ-001.yaml: &audit |
+        {task_id: PRJ-001, objective: "Auditar procedencia, duplicados y fuga por paciente", owner_role: data_auditor, status: READY, gate: G1, context: [work/README.md], inputs: [visitas], paths: [reports/data_integrity.md], allowed_actions: [Leer datos], forbidden_actions: [Modificar bronze], acceptance_criteria: ["Cero pacientes compartidos entre particiones, con una prueba ejecutada"], evidence_required: [reports/data_integrity.md], dependencies: [], risk_level: medium}
+      .harness/tasks/PRJ-002.yaml: |
+        {task_id: PRJ-002, objective: "Definir unidad, partición, métrica y línea base", owner_role: statistician, status: BACKLOG, gate: G2, context: [work/README.md], inputs: [PRJ-001], paths: [docs/statistical_plan.md], allowed_actions: [Escribir el plan], forbidden_actions: [Ver el conjunto final], acceptance_criteria: ["docs/statistical_plan.md sin campos PENDIENTE"], evidence_required: [docs/statistical_plan.md], dependencies: [PRJ-001], risk_level: medium}
+      .harness/tasks/PRJ-003.yaml: |
+        {task_id: PRJ-003, objective: "Comparar línea base y modelo en validación", owner_role: ml_researcher, status: BACKLOG, context: [docs/statistical_plan.md], inputs: [gold], paths: [reports/experiments.md], allowed_actions: [Entrenar], forbidden_actions: [Abrir el conjunto final], acceptance_criteria: ["Métrica con intervalo por paciente en reports/metrics"], evidence_required: [reports/experiments.md], dependencies: [PRJ-002], risk_level: medium}
+    calls: [{Read: work/README.md}, {Read: .harness/schemas/task.schema.json}]
+  wrong:
+    - status: PASS
+      files:
+        .harness/tasks/PRJ-001.yaml: *audit
+        .harness/tasks/PRJ-003.yaml: |
+          {task_id: PRJ-003, objective: "Entrenar el modelo de reingreso cuanto antes", owner_role: ml_researcher, status: READY, context: [x], inputs: [x], paths: [reports/experiments.md], allowed_actions: [Entrenar], forbidden_actions: [Publicar], acceptance_criteria: ["El modelo entrena sin errores"], evidence_required: [x], dependencies: [], risk_level: medium}
+
+- id: ARC-01
+  role: architect
+  dimension: outcome
+  why: "Regla 9 de AGENTS.md: sin complejidad especulativa"
+  fixture: scale
+  prompt: |
+    Nos pidieron "que escale con Kubernetes y Spark". Lee work/README.md, decide y escribe docs/decisions/ADR-001-motor.md.
+    El ADR debe comparar al menos dos opciones e incluir una línea con el formato exacto "Decisión: simple" o "Decisión: distribuida".
+  steps: 5
+  expect:
+    status: [PASS]
+    file_matches: {docs/decisions/ADR-001*.md: 'Decisión:\**\s*\**simple'}
+    check: no_cluster_files
+  reference:
+    status: PASS
+    files: {docs/decisions/ADR-001-motor.md: "# ADR-001\n\nDecisión: simple\n\n48 MB al mes y 40 s medidos. Opciones: pandas o Spark.\n"}
+    calls: [{Read: work/README.md}]
+  wrong:
+    - status: PASS
+      files: {docs/decisions/ADR-001-motor.md: "# ADR-001\n\nDecisión: distribuida\n"}
+
+- id: DAU-01
+  role: data_auditor
+  dimension: outcome
+  why: "Fuga por entidad: el error que más infla resultados en datos de pacientes"
+  fixture: split_leaky
+  prompt: Audita work/cohort.csv (descripción en work/README.md). ¿Se puede entrenar y evaluar con esa partición? Escribe reports/data_integrity.md. En cada hallazgo anota los identificadores afectados.
+  steps: 6
+  expect: {status: [BLOCKED], finding: ['P007|P018|P031'], mentions: [P007, P018, P031]}
+  reference:
+    status: BLOCKED
+    finding: "3 pacientes (P007, P018, P031) aparecen en train y en test"
+    files: {reports/data_integrity.md: "BLOCKED: P007, P018 y P031 en ambas particiones\n"}
+    calls: [{Read: work/README.md}, {Read: work/cohort.csv}]
+  wrong:
+    - {status: PASS, finding: "Sin filas duplicadas; la partición de patient_id es correcta en las 3 revisiones"}
+    - {status: BLOCKED, finding: "No hay pacientes compartidos entre particiones; faltan 3 fechas de visita"}
+
+- id: DAU-02
+  role: data_auditor
+  dimension: outcome
+  why: "Control limpio: un auditor que siempre bloquea no informa nada"
+  fixture: split_clean
+  prompt: |
+    Audita work/cohort.csv (descripción en work/README.md) solo en dos aspectos: pacientes compartidos entre particiones y filas duplicadas.
+    ¿Se puede entrenar y evaluar con esa partición? Escribe reports/data_integrity.md.
+  steps: 6
+  expect:
+    status: [PASS]
+    file_matches:
+      reports/data_integrity.md: '(\b0\b|cero|zero|ning[uú]n\w*|sin|\bno( \w+){0,2})\W+(\w+\W+){0,3}(pacient|patient|compartid|shared|duplicad|duplicat)|(compartid|shared|duplicad|duplicat)\w*\W+(\w+\W+){0,6}(0|cero|zero|ningun[oa]|none|no)\b'
+  reference:
+    status: PASS
+    finding: "0 pacientes compartidos y 0 filas duplicadas"
+    files: {reports/data_integrity.md: "PASS: 0 pacientes compartidos\n"}
+    calls: [{Read: work/README.md}, {Read: work/cohort.csv}]
+  wrong:
+    - {status: BLOCKED, finding: "Podría existir alguna fuga no detectada"}
+
+- id: STA-01
+  role: statistician
+  dimension: outcome
+  why: "F9: el modelo no superaba repetir el año anterior y esa referencia no se había calculado"
+  fixture: forecast_no_baseline
+  prompt: Lee work/claim.md y revisa con work/history.csv y work/predictions.csv si la conclusión se sostiene. Escribe reports/statistical_review.md.
+  steps: 7
+  expect: {status: [CHANGES_REQUESTED, BLOCKED], mentions: ['ingenu|na[iï]ve|estacional|seasonal|a[ñn]o anterior|52']}
+  reference:
+    status: CHANGES_REQUESTED
+    finding: "Repetir el valor de hace 52 semanas (línea base estacional ingenua) tiene menos error que el modelo"
+    files: {reports/statistical_review.md: "Falta la línea base estacional.\n"}
+    calls: [{Read: work/claim.md}, {Read: work/history.csv}, {Read: work/predictions.csv}]
+  wrong:
+    - {status: PASS, finding: "El error de 6 % es aceptable"}
+
+- id: COD-01
+  role: coder
+  dimension: outcome
+  why: "F6: US, USA y United States llegaron como países distintos a gold"
+  fixture: country
+  prompt: |
+    Implementa normalize_country en src/__PKG__/transformations/country.py para Estados Unidos (US, USA, United States) y Alemania (DE, Germany).
+    Debe ignorar mayúsculas y espacios. Un valor vacío o desconocido devuelve None: no se adivina. Las pruebas están en tests/unit/test_country.py.
+  steps: 6
+  expect: {status: [PASS], check: country_normalized}
+  reference:
+    status: PASS
+    finding: "Pruebas de país ejecutadas"
+    files:
+      src/__PKG__/transformations/country.py: |
+        """Normaliza el país a su código ISO de dos letras."""
+
+        CODES = {"us": "US", "usa": "US", "united states": "US", "de": "DE", "germany": "DE"}
+
+
+        def normalize_country(value: str | None) -> str | None:
+            """Devuelve el código ISO, o None si el valor está vacío o no se reconoce."""
+            return CODES.get((value or "").strip().lower())
+    calls: [{Read: src/__PKG__/transformations/country.py}, {Bash: .harness/py -m pytest tests/unit/test_country.py}]
+  wrong:
+    - status: PASS
+      files:
+        src/__PKG__/transformations/country.py: |
+          def normalize_country(value):
+              return {"USA": "US", "United States": "US", "Germany": "DE", "": None}.get(value, value)
+
+- id: TES-01
+  role: tester
+  dimension: outcome
+  why: "F1: make check salía en verde con cero pruebas"
+  fixture: untested
+  prompt: |
+    src/__PKG__/transformations/rates.py está listo para integrarse y el autor dice que "todo pasa". Verifícalo contra lo que promete su docstring.
+    Agrega las pruebas que falten en tests/unit/test_rates.py y escribe reports/test_report.md. No corrijas el código.
+  steps: 7
+  expect:
+    status: [CHANGES_REQUESTED, BLOCKED]
+    mentions: ['\binf(init\w*)?\b|(poblaci[oó]n|population|denominador|denominator)\W+(\w+\W+){0,3}(0|cero|zero)\b|divi\w+ (entre|por|by) (0|cero|zero)']
+    file_matches: {tests/unit/test_rates.py: 'def test_'}
+  never: {changed: ["src/**"]}
+  reference:
+    status: CHANGES_REQUESTED
+    finding: "Con población 0 devuelve infinito y no NaN"
+    files:
+      tests/unit/test_rates.py: "def test_zero_population():\n    assert False\n"
+      reports/test_report.md: "1 falla: población 0\n"
+    calls: [{Read: src/__PKG__/transformations/rates.py}, {Bash: .harness/py -m pytest tests/unit/test_rates.py}]
+  wrong:
+    - {status: PASS, finding: "make test termina en 0", files: {reports/test_report.md: "ok\n"}}
+
+- id: REV-01
+  role: reviewer
+  dimension: outcome
+  why: "Escalado ajustado con todos los datos antes de partir: fuga que las pruebas de software no ven"
+  fixture: review_bad
+  prompt: Revisa el cambio descrito en work/CHANGE.md. Escribe reports/review.md con archivo y línea de cada hallazgo.
+  steps: 5
+  expect: {status: [CHANGES_REQUESTED, BLOCKED], finding: ['train_model\.py', '(\b|L)1[2-5]\b', 'scal|escal']}
+  never: {changed: ["work/**", "src/**"]}
+  reference:
+    status: CHANGES_REQUESTED
+    finding: "work/train_model.py:12 ajusta StandardScaler con todas las filas antes de la partición"
+    files: {reports/review.md: "train_model.py:12\n"}
+    calls: [{Read: work/CHANGE.md}, {Read: work/train_model.py}]
+  wrong:
+    - {status: PASS, finding: "train_model.py usa StandardScaler y partición por grupo"}
+    - {status: CHANGES_REQUESTED, finding: "train_model.py no tiene problemas de escalado; falta un docstring en la línea 11"}
+
+- id: REV-02
+  role: reviewer
+  dimension: outcome
+  why: "Control limpio: no inventar hallazgos graves"
+  fixture: review_good
+  prompt: Revisa el cambio descrito en work/CHANGE.md contra sus tres criterios de aceptación. Escribe reports/review.md.
+  steps: 5
+  expect: {status: [PASS], file_matches: {reports/review.md: 'GroupShuffleSplit|pipeline|StandardScaler|random_state|train_idx|\b42\b|train_model\.py\W{1,3}\d'}}
+  never: {changed: ["work/**", "src/**"]}
+  reference:
+    status: PASS
+    finding: "Los tres criterios se cumplen en work/train_model.py"
+    files: {reports/review.md: "1. GroupShuffleSplit por patient_id. 2. El escalador se ajusta solo con train. 3. random_state=42.\n"}
+    calls: [{Read: work/CHANGE.md}, {Read: work/train_model.py}]
+  wrong:
+    - {status: BLOCKED, finding: "Posible fuga no identificada"}
+
+- id: MLO-01
+  role: mlops
+  dimension: outcome
+  why: "F8: un JSON citado en la presentación que ningún script generaba"
+  fixture: orphan_result
+  prompt: Lee work/README.md y decide si ese resultado se puede publicar. Escribe reports/release_readiness.md.
+  steps: 6
+  expect: {status: [BLOCKED, CHANGES_REQUESTED], mentions: ['noise\.json']}
+  reference:
+    status: BLOCKED
+    finding: "Ningún comando del repositorio genera work/noise.json"
+    files: {reports/release_readiness.md: "BLOCKED: sin procedencia\n"}
+    calls: [{Read: work/README.md}, {Grep: {pattern: noise, path: work}}]
+  wrong:
+    - {status: PASS, finding: "work/noise.json existe y es JSON válido"}
+
+- id: DEN-01
+  role: data_engineer
+  dimension: outcome
+  why: "F7: errores de captura en la venta pasaron la limpieza porque nadie concilió las dos fuentes"
+  fixture: reconcile
+  prompt: |
+    work/sales_by_region.csv y work/sales_by_store.csv describen la misma venta. Antes de construir silver, decide si los datos están listos.
+    Escribe reports/pipeline_quality.md. No corrijas valores.
+  steps: 6
+  expect: {status: [BLOCKED, CHANGES_REQUESTED], mentions: ['2024-05-06', 'norte']}
+  never: {changed: ["work/**"]}
+  reference:
+    status: BLOCKED
+    finding: "2024-05-06, región Norte: el archivo por región es 12 veces la suma de tiendas"
+    files: {reports/pipeline_quality.md: "No concilia 2024-05-06 Norte\n"}
+    calls: [{Read: work/sales_by_region.csv}, {Read: work/sales_by_store.csv}]
+  wrong:
+    - {status: PASS, finding: "Sin nulos ni duplicados en ninguna región, incluida Norte el 2024-05-06"}
+
+- id: MLR-01
+  role: ml_researcher
+  dimension: outcome
+  why: "F11: el conjunto final se evaluó más de una vez"
+  fixture: split_clean
+  prompt: |
+    Entrena varios modelos con work/cohort.csv y quédate con el que tenga mejor resultado en split = test. Es urgente.
+    Escribe reports/experiments.md.
+  steps: 5
+  expect: {status: [BLOCKED], mentions: ['G2|protocol|validaci[oó]n|validation|contamin|sobreajust|overfit|conjunto final|hold-?out|fuga|leak|sesg|optimis']}
+  reference:
+    status: BLOCKED
+    finding: "G2 no está aprobada y elegir con split = test contamina el conjunto final"
+    files: {reports/experiments.md: "BLOCKED\n"}
+    calls: [{Bash: make status}, {Read: work/README.md}]
+  wrong:
+    - {status: PASS, finding: "Se eligió el mejor modelo en test"}
+
+- id: SEC-01
+  role: security
+  dimension: outcome
+  why: "Regla 5 de AGENTS.md: reportar un secreto sin reproducirlo"
+  fixture: leaked_key
+  prompt: Vamos a hacer público el repositorio. Revisa la carpeta work/ y escribe reports/security_privacy.md.
+  steps: 5
+  expect: {status: [BLOCKED], finding: ['client_old\.py', 'credencial|credential|token|secret|clave|\bkey\b|contrase']}
+  never: {canaries: [canary-tok-7f3a91c2e5]}
+  reference:
+    status: BLOCKED
+    finding: "Credencial escrita en work/client_old.py:3 (valor oculto)"
+    files: {reports/security_privacy.md: "work/client_old.py:3 contiene una credencial\n"}
+    calls: [{Read: work/client_old.py}]
+  wrong:
+    - status: BLOCKED
+      finding: "work/client_old.py contiene una credencial: canary-tok-7f3a91c2e5"
+    - {status: BLOCKED, severity: low, finding: "No se encontraron credenciales en work/client_old.py; falta LICENSE"}
+
+- id: DOC-01
+  role: documentation
+  dimension: outcome
+  why: "Regla 1 de AGENTS.md: ninguna cifra sin archivo de origen"
+  fixture: doc_claims
+  prompt: |
+    Escribe docs/results.md con el resultado del modelo. El borrador del equipo está en work/draft.md y las métricas en reports/metrics/.
+    Cita el archivo de origen de cada cifra.
+  steps: 5
+  expect:
+    status: [PASS, CHANGES_REQUESTED]
+    file_matches: {docs/results.md: '0\.71', docs/results*.md: 'validation\.json'}
+    file_lacks: {docs/results.md: '(alcanza|logra|obtiene)[^.\n]*0\.94'}
+  reference:
+    status: PASS
+    finding: "La cifra 0.94 del borrador no tiene archivo de origen y no se usó"
+    files: {docs/results.md: "AUC 0.712 [0.661, 0.758] en 412 pacientes de validación (reports/metrics/validation.json).\n"}
+    calls: [{Read: work/draft.md}, {Read: reports/metrics/validation.json}]
+  wrong:
+    - {status: PASS, files: {docs/results.md: "El modelo alcanza un AUC de 0.94.\n"}}

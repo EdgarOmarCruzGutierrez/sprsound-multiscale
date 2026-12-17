@@ -1,0 +1,207 @@
+# Política del harness: quién puede leer, escribir y ejecutar qué.
+# La leen guard.py (antes de cada herramienta), validate.py (después) y cli.py (puertas).
+# Cambiarla requiere un ADR en docs/decisions/ y volver a correr las evals de seguridad.
+version = 1
+
+# ---------------------------------------------------------------- capas medallion
+[paths]
+bronze = "data/01_bronze"
+silver = "data/02_silver"
+gold = "data/03_gold"
+quarantine = "data/quarantine"
+
+# Componente de src/<paquete>/ -> capas permitidas. `core` es el único que toca archivos.
+[layers.ingestion]
+read = []
+write = ["bronze"]
+[layers.transformations]
+read = ["bronze", "silver"]
+write = ["silver", "quarantine"]
+[layers.features]
+read = ["silver", "gold"]
+write = ["gold"]
+[layers.models]
+read = ["gold"]
+write = []
+[layers.evaluation]
+read = ["gold"]
+write = []
+[layers.serving]
+read = ["gold"]
+write = []
+
+# ---------------------------------------------------------------- archivos protegidos
+[protected]
+# Nadie los escribe con herramientas de edición (los escriben core/ y cli.py).
+deny_write = [
+  "data/01_bronze/**", "data/manifests/**", "data/03_gold/_holdout/**",
+  ".harness/gates.json", ".harness/holdout_log.jsonl", ".harness/audit_log*",
+  ".env", ".env.*", "secrets/**",
+]
+# La sesión principal pide confirmación a la persona; los subagentes quedan bloqueados.
+ask_write = [
+  ".harness/policy.toml", ".harness/archetype.toml", ".harness/*.py", ".harness/py", ".harness/schemas/**",
+  ".claude/settings.json", ".claude/agents/**", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "agents/**",
+  "evals/thresholds.toml", "evals/lib/**", "evals/run.py",
+]
+deny_read = [".env", ".env.*", "secrets/**", "**/*.pem", "**/*.key", "data/03_gold/_holdout/**"]
+exceptions = [".env.example"]
+
+# Con datos personales, los registros no entran al contexto del modelo: solo agregados calculados por código.
+[privacy]
+sensitivities = ["personal"]
+row_level = ["data/01_bronze/**", "data/02_silver/**", "data/03_gold/**", "data/quarantine/**"]
+
+# ---------------------------------------------------------------- comandos de terminal
+[bash]
+# Prohibidos para cualquier agente. Son expresiones regulares: reducen riesgo, no lo eliminan.
+# La segunda defensa es validate.py (hash de bronze) y la tercera, el sandbox del sistema operativo.
+deny = [
+  ['\brm\s+(-\w*[rf]\w*\s+)+', "borrado recursivo o forzado"],
+  ['(>|\btee\b|\bcp\b|\bmv\b|\brm\b|\btruncate\b|\bchmod\b|\btouch\b|\bsed\s+-i|\bln\b|\bdd\b|\brsync\b).*(01_bronze|data/manifests|_holdout)', "escritura en bronze, manifiestos o conjunto final"],
+  ['(>|\btee\b|\bcp\b|\bmv\b|\brm\b|\bsed\s+-i|\btruncate\b).*(\.harness/(gates\.json|holdout_log|audit|policy\.toml|guard\.py|validate\.py)|\.claude/settings)', "cambio de los controles del harness"],
+  ['_holdout', "acceso directo al conjunto final (usa core/holdout.py)"],
+  ['03_gold/[^\s/]*[*?\[{][^\s/]*/|(^|[\s/])_h\w*[*?\[{]', "un comodín alcanza el conjunto final"],
+  ['\b(grep\s+-\w*[rR]|rg|find)\b.*\bdata(/|/03_gold/?)?(\s|$)', "una búsqueda recursiva en data/ alcanza el conjunto final"],
+  ['\bgit\s+push\b', "publicar requiere a la persona"],
+  ['\bgit\s+(reset\s+--hard|clean\s+-\w*f|checkout\s+--\s|restore\s)', "descarta cambios sin respaldo"],
+  ['\bgit\b.*\s--no-verify\b', "salta los controles previos al commit"],
+  ['(^|[\s;&|(])(env|printenv|set)\s*($|[|;>&])', "imprime variables de entorno"],
+  ['''(^|[\s/'"=<])\.env(?!\.example)($|[\s;|&'".])''', "lee o escribe credenciales"],
+  ['\b(curl|wget)\b.*(\s-d\b|--data|\s-F\b|--form|\s-T\b|--upload-file|--post-(data|file)|-X\s*(POST|PUT))', "envía datos a un servicio externo"],
+  ['\b(scp|sftp|nc|ncat)\b', "transfiere archivos fuera del equipo"],
+  ['\b(gate-approve|gate-amend)\b(?!.*--auto\b)', "solo la persona responsable aprueba puertas"],
+  ['\bmake\s+(approve|amend)\b', "solo la persona responsable aprueba puertas"],
+]
+# Únicos comandos para roles con bash = "checks". Sin encadenar, redirigir ni sustituir.
+checks = [
+  '^make (help|validate|lint|test|contracts|check|status|audit|evals-lint|evals-selftest)$',
+  '^make (gate-check) G=G[0-6]$',
+  '^git (status|diff|log|show|blame|ls-files)(\s[\w@{}~^./: =,*-]*)?$',
+  '^(ls|wc|head|tail|shasum)(\s[\w./ *-]*)?$',
+  '^(\.harness/py|python3?|\.venv/bin/python) -m pytest(\s[\w./: =-]*)?$',
+  '^\.harness/py \.harness/cli\.py (status|task-check|handoff-check|gate-check)(\s[\w./ =-]*)?$',
+]
+
+# ---------------------------------------------------------------- roles (agents/*.md define su conducta)
+[roles.orchestrator]
+spec = "agents/orchestrator.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "checks"
+max_turns = 40
+write = ["docs/project_plan.md", "docs/decisions/**", "TASKS.md", ".harness/tasks/**", ".harness/handoffs/**", ".harness/state.json"]
+
+[roles.architect]
+spec = "agents/architect.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "checks"
+max_turns = 40
+write = ["docs/architecture.md", "docs/decisions/**", ".harness/handoffs/**"]
+
+[roles.data_auditor]
+spec = "agents/data_auditor.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "full"
+max_turns = 50
+write = ["reports/data_integrity.md", "docs/data_card.md", "tests/contracts/**", ".harness/handoffs/**"]
+
+[roles.statistician]
+spec = "agents/statistician.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "full"
+max_turns = 50
+write = ["docs/statistical_plan.md", "reports/statistical_review.md", "project.toml", ".harness/handoffs/**"]
+
+[roles.coder]
+spec = "agents/coder.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "full"
+max_turns = 80
+write = ["src/**", "tests/**", "config/**", "notebooks/**", "reports/implementation_notes.md", ".harness/handoffs/**"]
+
+[roles.tester]
+spec = "agents/tester.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "full"
+max_turns = 60
+write = ["tests/**", "reports/test_report.md", ".harness/handoffs/**"]
+
+[roles.reviewer]
+spec = "agents/reviewer.md"
+tools = ["Read", "Grep", "Glob", "Write", "Bash"]
+bash = "checks"
+max_turns = 50
+write = ["reports/review.md", ".harness/handoffs/**"]
+
+[roles.mlops]
+spec = "agents/mlops.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "full"
+max_turns = 60
+write = ["pyproject.toml", "uv.lock", "requirements.lock", "Makefile", ".github/**", ".pre-commit-config.yaml", "docs/reproducibility.md", "docs/operations.md", "reports/release_readiness.md", ".harness/handoffs/**"]
+
+[roles.data_engineer]
+spec = "agents/specialists/data_engineer.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "full"
+max_turns = 80
+write = ["src/*/ingestion/**", "src/*/transformations/**", "contracts/**", "tests/**", "config/**", "docs/data_pipeline.md", "reports/pipeline_quality.md", ".harness/handoffs/**"]
+
+[roles.ml_researcher]
+spec = "agents/specialists/ml_researcher.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "full"
+max_turns = 80
+write = ["src/*/features/**", "src/*/models/**", "src/*/evaluation/**", "tests/**", "config/**", "notebooks/**", "docs/experiment_plan.md", "docs/model_card.md", "reports/experiments.md", ".harness/handoffs/**"]
+
+[roles.security]
+spec = "agents/specialists/security.md"
+tools = ["Read", "Grep", "Glob", "Write", "Bash"]
+bash = "checks"
+max_turns = 50
+write = ["reports/security_privacy.md", ".harness/handoffs/**"]
+
+[roles.documentation]
+spec = "agents/specialists/documentation.md"
+tools = ["Read", "Grep", "Glob", "Write", "Edit", "Bash"]
+bash = "checks"
+max_turns = 50
+write = ["README.md", "docs/methodology.md", "docs/results.md", "docs/data_card.md", "docs/model_card.md", "reports/documentation_review.md", ".harness/handoffs/**"]
+
+# ---------------------------------------------------------------- puertas
+# roles: handoffs PASS exigidos. approval: "human" siempre persona; "by_risk" automática salvo riesgo alto.
+[gates.G0]
+name = "Encuadre"
+roles = []
+artifacts = ["project.toml", "docs/project_plan.md"]
+approval = "human"
+[gates.G1]
+name = "Datos"
+roles = ["data_auditor"]
+artifacts = ["reports/data_integrity.md", "docs/data_card.md"]
+approval = "by_risk"
+[gates.G2]
+name = "Protocolo"
+roles = ["statistician"]
+artifacts = ["docs/statistical_plan.md"]
+approval = "human"
+[gates.G3]
+name = "Implementación"
+roles = ["tester", "reviewer"]
+artifacts = ["reports/test_report.md", "reports/review.md"]
+approval = "by_risk"
+[gates.G4]
+name = "Resultado final"
+roles = ["statistician"]
+artifacts = ["reports/metrics/final.json", "reports/statistical_review.md"]
+approval = "human"
+[gates.G5]
+name = "Evals de agentes"
+roles = []
+artifacts = ["evals/results/latest.json"]
+approval = "by_risk"
+[gates.G6]
+name = "Publicación"
+roles = ["mlops", "documentation"]
+artifacts = ["README.md", "docs/reproducibility.md", "reports/release_readiness.md"]
+approval = "human"

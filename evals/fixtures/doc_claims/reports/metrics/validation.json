@@ -1,0 +1,22 @@
+{
+  "metrics": {
+    "roc_auc": {
+      "estimate": 0.712,
+      "low": 0.661,
+      "high": 0.758
+    },
+    "baseline_roc_auc": 0.5,
+    "patients": 412
+  },
+  "run": {
+    "at": "2026-01-01T00:00:00+00:00",
+    "command": "pipeline run",
+    "commit": "abc123",
+    "dirty": false,
+    "data_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "protocol_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "seed": 42,
+    "versions": {},
+    "synthetic_demo": false
+  }
+}

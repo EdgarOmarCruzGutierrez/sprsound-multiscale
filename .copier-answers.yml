@@ -1,0 +1,15 @@
+# Lo mantiene Copier. No editar a mano: se usa en `copier update`.
+_commit: v1.0.0
+_src_path: repository_structure
+archetype: predictive
+consumption: report
+dependence: grouped
+owner: EdgarOmarCruzGutierrez
+package_name: sprsound_multiscale
+project_name: sprsound-multiscale
+question: ¿Las características acústicas multiescala mejoran la clasificación de sonidos
+    respiratorios pediátricos, en especial los discontinuos (crepitantes), en pacientes
+    no vistos, frente a las 62 características espectrales convencionales?
+risk_level: low
+scale: memory
+sensitivity: public

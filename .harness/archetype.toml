@@ -1,0 +1,28 @@
+# Arquetipo: reglas que validate.py y cli.py hacen cumplir.
+id = "predictive"
+claim = "Esto pasará con un caso nuevo"
+route = ["orchestrator", "architect", "data_auditor", "statistician", "data_engineer", "ml_researcher", "tester", "reviewer", "mlops", "documentation"]
+
+[gates]
+skip = []
+force = []
+
+# Particiones válidas según la dependencia de los datos.
+[split]
+independent = ["random", "stratified", "group", "temporal"]
+grouped = ["group", "group_temporal"]
+temporal = ["temporal", "group_temporal"]
+spatial = ["spatial_block"]
+graph = ["component", "temporal"]
+
+[evaluation]
+primary_metrics = ["roc_auc", "pr_auc", "brier", "log_loss", "balanced_accuracy", "f1", "mae", "rmse", "pinball"]
+baselines_any_of = ["prevalence", "majority", "mean", "median", "current_rule", "published_model"]
+
+[leakage]
+typical = [
+  "La misma persona aparece en entrenamiento y en prueba",
+  "Una variable se registra después del desenlace o se actualiza durante el seguimiento",
+  "Imputación, escalado o selección de variables ajustados con todos los datos",
+  "Codificación de categorías con el desenlace, sin validación cruzada",
+]

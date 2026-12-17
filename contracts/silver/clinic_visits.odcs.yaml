@@ -1,0 +1,25 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: silver-clinic-visits
+name: clinic_visits
+version: 1.0.0
+status: draft
+description:
+  purpose: Visitas limpias, una fila por visita. Demo sintética.
+  limitations: No sirve para conclusiones clínicas.
+schema:
+  - name: clinic_visits
+    physicalType: table
+    dataGranularityDescription: Una fila por visita
+    properties:
+      - {name: visit_id, logicalType: string, primaryKey: true, required: true}
+      - {name: patient_id, logicalType: string, required: true}
+      - {name: visit_date, logicalType: date, required: true, logicalTypeOptions: {minimum: "2024-01-01"}}
+      - {name: age, logicalType: integer, required: true, logicalTypeOptions: {minimum: 0, maximum: 120}}
+      - {name: sex, logicalType: string, required: true, enum: [{value: F}, {value: M}]}
+      - {name: marker, logicalType: number, description: Puede faltar; se imputa solo con train}
+      - {name: readmitted, logicalType: integer, required: true, enum: [{value: 0}, {value: 1}]}
+    quality:
+      - {name: volumen mínimo, metric: rowCount, mustBeGreaterThan: 100}
+customProperties:
+  - {property: maxQuarantineRate, value: 0.01}

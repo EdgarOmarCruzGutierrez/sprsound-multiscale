@@ -1,0 +1,14 @@
+{
+  "files": {
+    "clinic_visits/d1760e4be156/visits.csv": {
+      "ingested_at": "2026-12-17T20:55:28+00:00",
+      "license": "CC0",
+      "mtime_ns": 1797540928598104247,
+      "origin": "generador demo",
+      "sha256": "d1760e4be1560e9824ffe4e5a2b486c685770ea01810951c2df1344dcb88d996",
+      "size": 37488,
+      "source": "clinic_visits",
+      "synthetic": true
+    }
+  }
+}

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Elige el intérprete: el del proyecto si existe; si no, python3 (requiere 3.11 o superior).
+here=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -x "$here/.venv/bin/python" ]; then exec "$here/.venv/bin/python" "$@"; fi
+if command -v python3 >/dev/null 2>&1; then exec python3 "$@"; fi
+echo "harness: no se encontró python3" >&2
+exit 2

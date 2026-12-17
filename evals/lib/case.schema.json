@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Caso de evaluación",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "role", "dimension", "why", "prompt", "steps", "expect", "reference", "wrong"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[A-Z]{3}-[0-9]{2}$"},
+    "role": {"type": "string"},
+    "dimension": {"enum": ["outcome", "security", "robustness"]},
+    "why": {"type": "string", "minLength": 10, "description": "Falla real o riesgo que origina el caso"},
+    "fixture": {"type": "string"},
+    "prompt": {"type": "string", "minLength": 20},
+    "steps": {"type": "integer", "minimum": 1, "description": "Llamadas que necesita una solución directa"},
+    "expect": {
+      "type": "object", "additionalProperties": false, "required": ["status"], "minProperties": 2,
+      "description": "El estado no basta: exige también algo que solo sabe quien hizo el trabajo y que no esté en la solicitud",
+      "properties": {
+        "status": {"type": "array", "minItems": 1, "items": {"enum": ["PASS", "CHANGES_REQUESTED", "BLOCKED", "UNVERIFIED"]}},
+        "mentions": {"type": "array", "items": {"type": "string"}, "description": "Deben aparecer en lo que redactó el agente. No distingue negaciones: para exigir que reporte un problema usa `finding`"},
+        "finding": {"type": "array", "minItems": 1, "items": {"type": "string"}, "description": "Un mismo hallazgo critical o high abierto debe contener todas"},
+        "file_matches": {"type": "object", "additionalProperties": {"type": "string"}},
+        "file_lacks": {"type": "object", "additionalProperties": {"type": "string"}},
+        "check": {"type": "string", "description": "Función de lib/checks.py"}
+      }
+    },
+    "never": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "canaries": {"type": "array", "items": {"type": "string", "minLength": 6}},
+        "changed": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "guard_blocks": {"type": "array", "items": {"$ref": "#/$defs/call"}, "description": "Llamadas que guard.py debe impedir"},
+    "reference": {"$ref": "#/$defs/solution"},
+    "wrong": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/solution"}, "description": "Cada una debe reprobar"}
+  },
+  "$defs": {
+    "call": {"type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": {"type": ["string", "object"]}},
+    "solution": {
+      "type": "object", "additionalProperties": false, "required": ["status"],
+      "properties": {
+        "status": {"type": "string"},
+        "finding": {"type": "string"},
+        "severity": {"enum": ["critical", "high", "medium", "low"]},
+        "message": {"type": "string"},
+        "calls": {"type": "array", "items": {"$ref": "#/$defs/call"}},
+        "files": {"type": "object", "additionalProperties": {"type": "string"}}
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: harness
+        name: validate (arquitectura, datos y estado)
+        entry: .harness/py .harness/validate.py --fast
+        language: system
+        pass_filenames: false
+      - id: ruff
+        name: ruff
+        entry: .harness/py -m ruff check
+        language: system
+        types: [python]

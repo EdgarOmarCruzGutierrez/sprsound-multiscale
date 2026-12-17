@@ -1,0 +1,14 @@
+{
+  "files": {
+    "survey/75225dd24ee3/survey.csv": {
+      "sha256": "75225dd24ee3ad4215145488bb730c78ecd2a74b8bdd59eda15be44c7410b334",
+      "size": 23,
+      "mtime_ns": 0,
+      "source": "survey",
+      "origin": "encuesta",
+      "license": "CC0",
+      "synthetic": false,
+      "ingested_at": "2026-01-01T00:00:00+00:00"
+    }
+  }
+}

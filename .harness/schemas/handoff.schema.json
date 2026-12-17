@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Handoff entre agentes (formato de AGENTS.md)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["task_id", "role", "status", "date", "author", "scope_and_assumptions", "changed_files", "evidence", "findings", "risks_and_limitations", "next_handoff", "human_decisions"],
+  "properties": {
+    "task_id": {"type": "string", "pattern": "^[A-Z]{2,5}-[0-9]{3}$"},
+    "role": {"enum": ["orchestrator", "architect", "data_auditor", "statistician", "coder", "tester", "reviewer", "mlops", "data_engineer", "ml_researcher", "security", "documentation"]},
+    "status": {"enum": ["PASS", "CHANGES_REQUESTED", "BLOCKED", "UNVERIFIED"]},
+    "gate": {"enum": ["G0", "G1", "G2", "G3", "G4", "G5", "G6"]},
+    "date": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+    "author": {
+      "type": "object", "additionalProperties": false, "required": ["agent", "session"],
+      "properties": {
+        "agent": {"type": "string", "minLength": 2, "description": "Herramienta y modelo, o nombre de la persona"},
+        "session": {"type": "string", "minLength": 2, "description": "Identificador del contexto. El revisor debe tener uno distinto al del autor"}
+      }
+    },
+    "scope_and_assumptions": {"type": "string", "minLength": 10},
+    "changed_files": {"type": "array", "items": {"type": "string"}},
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["kind", "note"],
+        "properties": {
+          "kind": {"enum": ["observed", "inferred", "proposed", "not_verified"]},
+          "command": {"type": "string"},
+          "exit_code": {"type": "integer"},
+          "path": {"type": "string"},
+          "note": {"type": "string", "minLength": 3}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["severity", "location", "evidence", "consequence", "remedy", "state"],
+        "properties": {
+          "severity": {"enum": ["critical", "high", "medium", "low"]},
+          "location": {"type": "string"},
+          "evidence": {"type": "string"},
+          "consequence": {"type": "string"},
+          "remedy": {"type": "string"},
+          "state": {"enum": ["open", "resolved", "accepted_by_owner"]}
+        }
+      }
+    },
+    "risks_and_limitations": {"type": "array", "items": {"type": "string"}},
+    "next_handoff": {
+      "type": ["object", "null"], "additionalProperties": false, "required": ["role", "question", "acceptance_criteria"],
+      "properties": {
+        "role": {"type": "string"},
+        "question": {"type": "string"},
+        "acceptance_criteria": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "human_decisions": {"type": "array", "items": {"type": "string"}}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "PASS"}}},
+      "then": {"properties": {"evidence": {"minItems": 1, "contains": {"properties": {"kind": {"const": "observed"}}, "required": ["kind"]}}}}
+    },
+    {
+      "if": {"properties": {"status": {"enum": ["CHANGES_REQUESTED", "BLOCKED"]}}},
+      "then": {"properties": {"findings": {"minItems": 1}}}
+    }
+  ]
+}

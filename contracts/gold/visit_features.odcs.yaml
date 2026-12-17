@@ -1,0 +1,23 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: gold-visit-features
+name: visit_features
+version: 1.0.0
+status: draft
+description:
+  purpose: Variables disponibles al momento de la visita, con su partición.
+schema:
+  - name: visit_features
+    physicalType: table
+    dataGranularityDescription: Una fila por visita
+    properties:
+      - {name: visit_id, logicalType: string, primaryKey: true, required: true}
+      - {name: patient_id, logicalType: string, required: true}
+      - {name: visit_date, logicalType: date, required: true}
+      - {name: age, logicalType: integer, required: true}
+      - {name: sex, logicalType: string, required: true}
+      - {name: marker, logicalType: number}
+      - {name: previous_visits, logicalType: integer, required: true, logicalTypeOptions: {minimum: 0}}
+      - {name: previous_marker, logicalType: number}
+      - {name: readmitted, logicalType: integer, required: true}
+      - {name: split, logicalType: string, required: true, enum: [{value: train}, {value: validation}, {value: test}]}

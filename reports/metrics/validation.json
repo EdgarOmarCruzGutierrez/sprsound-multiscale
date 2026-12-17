@@ -1,0 +1,56 @@
+{
+  "metrics": {
+    "rows": 189,
+    "patients": 72,
+    "event_rate": 0.2275132275132275,
+    "prevalence": {
+      "roc_auc": {
+        "estimate": 0.5,
+        "low": 0.5,
+        "high": 0.5,
+        "clusters": 72,
+        "reps": 500
+      },
+      "brier": {
+        "estimate": 0.17922003573660064,
+        "low": 0.12785513042790683,
+        "high": 0.23278083243670455,
+        "clusters": 72,
+        "reps": 500
+      }
+    },
+    "logistic": {
+      "roc_auc": {
+        "estimate": 0.7661675692895826,
+        "low": 0.668735318946026,
+        "high": 0.8403628865056917,
+        "clusters": 72,
+        "reps": 500
+      },
+      "brier": {
+        "estimate": 0.1578555371968048,
+        "low": 0.11721114278900646,
+        "high": 0.1978795985256803,
+        "clusters": 72,
+        "reps": 500
+      }
+    }
+  },
+  "run": {
+    "at": "2026-12-17T20:55:32+00:00",
+    "command": "pipeline.py run",
+    "commit": "sin commit",
+    "dirty": true,
+    "data_sha256": "d19986d29705d55ae5ee4bd41e481f60aa440c93ed3c2977ce865b1ad9b13892",
+    "protocol_sha256": "e24edf9b05fcaf94cb8538a1fa5b951d0c859c99b1827aad3c0f1ef918143b3b",
+    "seed": 42,
+    "versions": {
+      "python": "3.12.2",
+      "pandas": "3.1.2",
+      "numpy": "2.5.5",
+      "scikit-learn": "1.10.0",
+      "pyarrow": "26.0.1"
+    },
+    "synthetic_demo": true
+  }
+}

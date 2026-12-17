@@ -1,0 +1,9 @@
+# Propone actualizaciones como pull request; CI las prueba y una persona decide.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: monthly}
+  - package-ecosystem: uv
+    directory: /
+    schedule: {interval: monthly}
