@@ -8,6 +8,13 @@
       "hecho": "Cambios fuera de tarea, autorizados por la persona responsable en el chat: (1) .gitignore '.venv/' -> '.venv' (2026-12-17 21:52Z) porque .venv pasó a ser enlace simbólico a ~/.venvs/sprsound-multiscale tras el problema de iCloud con .pth ocultos; (2) tests/integration/test_case.py: marca DEMO_RETIRADA, xfail strict con raises=SourceError, en test_pipeline_end_to_end y test_final_uses_unseen_patients (22:53Z), porque config/sources.toml pasó a mode=sprsound en SPR-003 y transformations/features siguen siendo de la demo; SPR-004 tiene el criterio de sustituirlas y quitar la marca. SPR-003 revisado PASS y movido a DONE.",
       "pendiente": "SPR-002 vuelve al architect por CHANGES_REQUESTED (vuelta 1); SPR-018 para el hallazgo medium de ingest.py; SPR-017 READY",
       "bloqueos": "ninguno"
+    },
+    {
+      "fecha": "2026-12-18",
+      "agente": "Claude Code (claude-opus-5-5), sesión principal, rol orchestrator",
+      "hecho": "G0 y G1 aprobadas por el responsable. DONE, no repetir: SPR-002, SPR-003, SPR-004, SPR-005, SPR-017 y SPR-018. SPR-006: protocolo redactado en docs/statistical_plan.md y sección evaluation de project.toml; es una propuesta, no está congelada.",
+      "pendiente": "SPR-006 espera las decisiones D-06 y D-07 de TASKS.md; después, ajustes del statistician, revisión en otra sesión y aprobación de G2 por el responsable. Sin empezar: SPR-007 (mlops), con dependencias cumplidas; instalar paquetes requiere confirmación del responsable. Antes de SPR-009: el architect agrega a gold inicia_primeros_100ms y la duración a VARIANTES, y otro rol escribe el contrato gold (tareas sin crear). Bronze y silver no están en git: hay que regenerarlos con la ingesta, ver docs/data_pipeline.md.",
+      "bloqueos": "No entrenar modelos ni empezar SPR-008, SPR-009 o SPR-010 hasta que G2 esté aprobada. make pipeline falla en features hasta SPR-009 (esperado)."
     }
   ]
 }

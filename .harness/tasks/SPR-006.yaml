@@ -1,7 +1,7 @@
 task_id: SPR-006
 objective: "Diseñar y documentar el protocolo de G2: unidad, partición por paciente, métrica principal F1 Discontinuo inter, líneas base, bootstrap por paciente, criterio comparativo, variantes congeladas, regla de cuadros degenerados y escalas de 64 y 128 ms"
 owner_role: statistician
-status: BACKLOG
+status: NEEDS_OWNER_DECISION
 gate: G2
 context:
   - "agents/statistician.md; .harness/archetype.toml: split válido para dependence = grouped es group o group_temporal; métricas válidas incluyen f1; baselines_any_of prevalence, majority, mean, median, current_rule, published_model"

@@ -25,12 +25,12 @@ time_key = "no aplica"        # columna de tiempo, o "no aplica"
 
 # Se congela al aprobar G2. Opciones válidas para este arquetipo: .harness/archetype.toml
 [evaluation]
-unit = "PENDIENTE"            # unidad en la que se calcula la incertidumbre
-split_strategy = "PENDIENTE"
-primary_metric = "PENDIENTE"
-baselines = ["PENDIENTE"]
-uncertainty = "PENDIENTE"     # por ejemplo: bootstrap por paciente, 1000 repeticiones, 95 %
-success_threshold = "PENDIENTE"  # valor a partir del cual el resultado cambia la decisión
+unit = "id_paciente"          # unidad en la que se calcula la incertidumbre
+split_strategy = "group"
+primary_metric = "f1"         # F1 de la clase Discontinuo en la prueba oficial inter
+baselines = ["majority", "siempre_discontinuo", "base62__gradient_boosting"]
+uncertainty = "Bootstrap por id_paciente, 2000 remuestras, percentiles 95 %, semilla 42, pareado entre variantes; las remuestras sin eventos Discontinuo se descartan y se cuentan. Junto al F1 Discontinuo absoluto en inter, intervalo jackknife por paciente en escala logit. Detalle: docs/statistical_plan.md, sección 8"
+success_threshold = "Criterio de interpretación, no de adopción: multiescala mejora a base62 (Gradient Boosting, F1 Discontinuo, inter) solo si el IC 95 % de la diferencia pareada queda por encima de 0 y la permutación por paciente da p <= 0.05. En sentido contrario, empeora. Cualquier otro caso es no concluyente y no demuestra equivalencia"
 holdout_max_accesses = 1
 
 [reproducibility]
