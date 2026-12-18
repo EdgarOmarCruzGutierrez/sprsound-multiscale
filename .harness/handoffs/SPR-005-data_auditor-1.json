@@ -1,0 +1,52 @@
+{
+  "task_id": "SPR-005",
+  "role": "data_auditor",
+  "status": "BLOCKED",
+  "gate": "G1",
+  "date": "2026-12-18",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol data_auditor", "session": "837027265868"},
+  "scope_and_assumptions": "Auditoría de bronze y silver de SPRSound BioCAS2022 (commit bca1e514). Bronze se leyó completo con wave y json de la biblioteca estándar, sin el código de transformations, y se comparó con silver. No se modificó ninguna capa ni se abrió gold. El bloqueo se limita a la prueba intra; train frente a inter está limpio.",
+  "changed_files": [
+    "reports/data_integrity.md",
+    "docs/data_card.md",
+    "tests/contracts/test_integridad_sprsound.py",
+    ".harness/handoffs/SPR-005-data_auditor-1.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "command": ".harness/py /private/tmp/claude-502/s/837027265868/scratchpad/auditar.py /private/tmp/claude-502/s/837027265868/scratchpad/res.json", "exit_code": 0, "note": "5369 hashes de bronze sin diferencias; 2683 grabaciones, 292 pacientes, 9089 eventos; train∩inter 0, intra∩inter 0, train∩intra 162 de 162; 1 copia exacta de audio train-intra; 0 pares de audio con inter; silver igual al recálculo. Script no versionado"},
+    {"kind": "observed", "command": ".harness/py /private/tmp/claude-502/s/837027265868/scratchpad/detalle.py", "exit_code": 0, "note": "La copia exacta tiene anotaciones distintas; los 2 pares entre pacientes distintos se parecen solo al inicio de la grabación; 1124 grabaciones con eventos no cronológicos"},
+    {"kind": "observed", "command": ".harness/py /private/tmp/claude-502/s/837027265868/scratchpad/externo.py", "exit_code": 0, "note": "Los 292 id_paciente coinciden con SPRSound_patient_summary.csv del mismo commit (género igual en 292, edad compatible en 292); inter Discontinuo: 2 pacientes aportan 52 de 83 eventos"},
+    {"kind": "observed", "command": "make contracts", "exit_code": 0, "note": "13 passed, 1 skipped (contrato gold de la demo, sin tabla)"},
+    {"kind": "observed", "command": "make gate-check G=G1", "exit_code": 2, "note": "G1 no cumple: data_auditor entregó BLOCKED para G1 y lo mantiene en SPR-005"},
+    {"kind": "observed", "path": "reports/data_integrity.md", "note": "Reporte completo con conteos, cruces, hallazgos y recálculo de pipeline_quality.md"}
+  ],
+  "findings": [
+    {"severity": "high", "location": "silver/grabaciones, subconjunto intra; ADR-001; docs/solicitud.md línea 42", "evidence": "162 de 162 pacientes de intra están en el train oficial. ADR-001 lo reconoce pero asigna split = test a intra; la solicitud exige que ningún paciente esté en más de una partición", "consequence": "Intra no mide desempeño en pacientes no vistos y lo sobrestima", "remedy": "Decisión escrita del responsable: intra solo como resultado secundario rotulado 'pacientes ya vistos', o fuera de la evaluación; alinear la solicitud", "state": "open"},
+    {"severity": "high", "location": "41279835_14.1_0_p1_2050 (intra) y 41279835_14.1_0_p1_2945 (train)", "evidence": "Mismo SHA-256 de WAV, mismo paciente; caso no contemplado en ADR-001", "consequence": "Intra evaluaría una grabación usada para entrenar", "remedy": "Excluir la copia de intra con incluido = False y motivo en features; no tocar bronze, silver ni el train oficial", "state": "open"},
+    {"severity": "medium", "location": "silver/eventos, inter, clase Discontinuo", "evidence": "83 eventos de 13 pacientes; 2 pacientes aportan 52 (63 %)", "consequence": "El F1 Discontinuo inter depende mucho de 2 pacientes; se espera un intervalo ancho", "remedy": "SPR-006 lo considera al fijar la incertidumbre y el criterio de éxito", "state": "open"},
+    {"severity": "medium", "location": "silver/eventos, mezcla de clases", "evidence": "Discontinuo 5.8 % en inter frente a 14.4 % en train; Continuo 21.3 % frente a 7.6 %", "consequence": "La CV en train no anticipa bien el resultado en inter", "remedy": "Métricas por clase y limitación declarada", "state": "open"},
+    {"severity": "medium", "location": "Primeros 100 ms de las grabaciones", "evidence": "Amplitud > 5000 en 53.6 % de train, 56.5 % de intra y 37.2 % de inter; 117 eventos inician en esos 100 ms, 39 de ellos en esas grabaciones", "consequence": "Un pico del equipo puede parecer un crepitante en las escalas cortas", "remedy": "SPR-006 decide recorte o análisis de sensibilidad", "state": "open"},
+    {"severity": "low", "location": "silver/eventos.indice_evento", "evidence": "1124 grabaciones listan sus eventos fuera de orden temporal en el JSON", "consequence": "Error si se usa como orden temporal", "remedy": "Ordenar por inicio_ms", "state": "open"},
+    {"severity": "low", "location": "Anotaciones de la copia exacta", "evidence": "Mismo audio: un evento Fine Crackle en train; Fine Crackle con otros límites más Normal en intra", "consequence": "Un caso de variación en la anotación; no permite estimar su frecuencia", "remedy": "Declararlo como limitación", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "No se detectan copias recodificadas, remuestreadas o reescaladas que además estén desplazadas, ni una misma persona con dos IDs",
+    "Quién anotó, el acuerdo entre anotadores y el periodo de recolección no aparecen en los README de bronze",
+    "No se recalcularon los recursos de pipeline_quality.md sección 6 ni el contenido de la columna senal",
+    "El guard bloqueó un heredoc de solo lectura por un falso positivo (carácter > junto a la ruta del manifiesto); se ejecutó como archivo desde el scratchpad, según el encargo"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Obtener la decisión escrita del responsable sobre el uso de intra y la copia exacta, y pedir después una nueva auditoría a data_auditor",
+    "acceptance_criteria": [
+      "La decisión queda en un ADR o una enmienda de ADR-001 y docs/solicitud.md no la contradice",
+      "La exclusión de 41279835_14.1_0_p1_2050 está en el brief de SPR-009",
+      "SPR-006 recibe los hallazgos medium",
+      "data_auditor emite SPR-005-data_auditor-2.json"
+    ]
+  },
+  "human_decisions": [
+    "¿Intra se conserva como resultado secundario rotulado 'pacientes ya vistos' (recomendado) o se excluye de la evaluación?",
+    "¿Se excluye de la evaluación la grabación 41279835_14.1_0_p1_2050 de intra por ser copia exacta de una de train (recomendado)?"
+  ]
+}

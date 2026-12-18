@@ -1,0 +1,35 @@
+{
+  "task_id": "SPR-005",
+  "role": "reviewer",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-18",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol reviewer", "session": "8fccfbc8-7900-4e6e-a0d0-fb7d3154b7a1"},
+  "scope_and_assumptions": "Revisión independiente de SPR-005: data_integrity.md, data_card.md, prueba de integridad, handoffs del data_auditor y enmienda 1 de ADR-001. Las cifras se recalcularon desde silver, no desde bronze: el guard bloqueó el script de recálculo desde bronze y no se ejecutó por otra vía. Detalle en reports/review.md.",
+  "changed_files": ["reports/review.md", ".harness/handoffs/SPR-005-reviewer-1.json"],
+  "evidence": [
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "191 passed, 1 skipped; validate, lint, tareas, handoffs y evals selftest OK"},
+    {"kind": "observed", "command": "make contracts", "exit_code": 0, "note": "13 passed, 1 skipped (gold de la demo)"},
+    {"kind": "observed", "command": "make gate-check G=G1", "exit_code": 0, "note": "G1 Datos: OK. Revisa la puerta, no la aprueba"},
+    {"kind": "observed", "path": "reports/review.md", "note": "Recálculo desde silver sin diferencias: conteos por partición y clase, cruces (0, 0, 162), Discontinuo en inter (83 eventos, 13 pacientes), orden temporal, etiquetas de grabación y efecto de la exclusión en intra. Los 292 id_paciente coinciden con el resumen de pacientes del mismo commit"}
+  ],
+  "findings": [
+    {"severity": "low", "location": "reports/data_integrity.md, condiciones 1 a 3", "evidence": "SPR-009.yaml, docs/solicitud.md y SPR-014.yaml ya las resuelven; se editaron después del handoff del auditor", "consequence": "El informe presenta como pendiente algo resuelto", "remedy": "Marcarlas como resueltas en una línea", "state": "open"},
+    {"severity": "low", "location": "reports/data_integrity.md, sección 4", "evidence": "SPRSound_patient_summary.csv no está en bronze y el informe no lo dice", "consequence": "La segunda fuente no se puede repetir con los datos del repositorio", "remedy": "Indicar que se descargó aparte y su SHA-256", "state": "open"},
+    {"severity": "low", "location": "reports/data_integrity.md, secciones 5 y 7", "evidence": "Los scripts de transitorio y casi duplicados no están versionados", "consequence": "SPR-006 decidiría con una cifra no regenerable", "remedy": "Versionar el cálculo del transitorio si G2 lo usa", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "Sin comprobación independiente: transitorio inicial, casi duplicados de audio y nuevo hash completo de bronze; se apoyan en la evidencia del auditor",
+    "No se recalcularon los rangos ni los recursos de pipeline_quality.md (secciones 5 y 6)",
+    "La persona responsable confirmó la enmienda 1 de ADR-001 (sus dos puntos) en el chat de la sesión revisora, 2026-12-18. No es una aprobación de G1",
+    "La exclusión de la copia de intra no está implementada: corresponde a SPR-009"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Pasar SPR-005 a DONE, seguir el flujo de aprobación de G1 y preparar SPR-006",
+    "acceptance_criteria": [
+      "SPR-006 recibe los hallazgos 3 a 7 de reports/data_integrity.md"
+    ]
+  },
+  "human_decisions": []
+}

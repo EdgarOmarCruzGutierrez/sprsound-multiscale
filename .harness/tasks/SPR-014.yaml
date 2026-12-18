@@ -8,7 +8,7 @@ context:
   - "holdout_max_accesses = 1; otra apertura requiere enmienda firmada por la persona responsable"
   - "Solo llegan a la prueba las variantes declaradas en docs/statistical_plan.md"
   - "No hay decisión de adopción: la interpretación usa el criterio comparativo de success_threshold fijado en G2"
-  - "La prueba intra puede no ser independiente por paciente (ver reports/data_integrity.md)"
+  - "La prueba intra no es independiente por paciente: sus 162 pacientes están en train; es resultado secundario, rotulado pacientes ya vistos (ADR-001, enmienda 1; reports/data_integrity.md)"
 inputs:
   - "Modelos y configuración final congelados de SPR-009 y SPR-010"
   - "docs/statistical_plan.md"

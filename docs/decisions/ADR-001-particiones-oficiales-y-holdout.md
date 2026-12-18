@@ -1,7 +1,7 @@
 # ADR-001: particiones oficiales de SPRSound, pliegues de CV anidada y una sola apertura del conjunto final
 
 - **Fecha y autor:** 2026-12-17, Architect (SPR-002)
-- **Estado:** aceptada por EdgarOmarCruzGutierrez en el chat de la sesión principal, 2026-12-17. El número de pliegues y la estratificación siguen abiertos: los decide el statistician en SPR-006 (G2)
+- **Estado:** aceptada por EdgarOmarCruzGutierrez en el chat de la sesión principal, 2026-12-17. El número de pliegues y la estratificación siguen abiertos: los decide el statistician en SPR-006 (G2). Enmienda 1 aprobada por el responsable el 2026-12-18 (al final)
 - **Tipo:** arquitectura
 
 ## Contexto
@@ -95,3 +95,19 @@ Condiciones para que siga siendo 1:
 - Reversión: si G2 cambia K_ext o K_int después de crear `gold/particiones`, se borra la tabla con autorización, se
   recrea y se repiten todas las corridas de CV; las métricas anteriores quedan invalidadas por su `particiones_sha256`.
   No se ha visto ningún resultado de la prueba al proponer esta decisión.
+
+## Enmienda 1 (2026-12-18): papel de intra y grabación repetida
+- **Aprobada por:** EdgarOmarCruzGutierrez, en el chat de la sesión principal, 2026-12-18.
+- **Origen:** hallazgos high de SPR-005 (`.harness/handoffs/SPR-005-data_auditor-1.json`, `reports/data_integrity.md`).
+- **Momento:** antes de congelar el protocolo (G2) y de abrir el conjunto final.
+
+1. **Intra es un resultado secundario.** Se conserva con `split = "test"` y `subconjunto = "intra"`, porque así la
+   publica la fuente. Todo número, tabla o figura de intra se rotula "pacientes ya vistos": sus 162 pacientes están en
+   train. No sustenta afirmaciones sobre pacientes nuevos, no se promedia ni se combina con inter y no se usa para
+   elegir variantes ni modelos. La métrica principal se calcula solo en inter.
+2. **La grabación de intra `41279835_14.1_0_p1_2050` se excluye de la evaluación.** Su WAV es idéntico
+   (SHA-256 `2ef5c2f392a4…`) al de `41279835_14.1_0_p1_2945`, de train, y sus anotaciones son distintas. En `features`,
+   sus eventos llevan `incluido = False` y `motivo_exclusion = "audio_duplicado_en_train"`. La copia de train se
+   conserva. Bronze, silver y la partición oficial no se modifican.
+3. **Consecuencia:** el resultado de intra se calcula con una grabación menos que la prueba oficial; se declara al
+   compararlo con resultados publicados.

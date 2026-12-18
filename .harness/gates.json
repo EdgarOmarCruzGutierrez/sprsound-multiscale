@@ -8,6 +8,15 @@
         "project.toml": "4a79ed35eaaf588bde3a6cacdf2ab1917c7a21f581a6e7cf1d541bda31e7c00c",
         "docs/project_plan.md": "37d7fe65bcefed8eabc62275e29c74296f738b9161205a617c5c007cdfb69dc8"
       }
+    },
+    "G1": {
+      "name": "Datos",
+      "by": "EdgarOmarCruzGutierrez",
+      "date": "2026-12-18",
+      "evidence": {
+        "reports/data_integrity.md": "5283f66d17b6fe391e628b60273dc443de567e2ba4ad5f85db586a507a27fa0d",
+        "docs/data_card.md": "64a783cf1ae7960df9de33deb7b21504b0160978e0f6a29c55b19636c3240cf4"
+      }
     }
   },
   "amendments": [],

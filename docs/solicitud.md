@@ -39,7 +39,7 @@ El 78.9 % de la regresión logística con la regla de decisión ajustada se repo
 
 ## Criterios de aceptación
 
-1. Todas las particiones son por paciente: ningún paciente aparece en más de una partición.
+1. La validación es independiente por paciente: ningún paciente aparece a la vez en train y en la prueba inter y, en cada división de la CV anidada (externa o interna), ningún paciente está a la vez en entrenamiento y en validación. La prueba oficial intra comparte sus 162 pacientes con train por diseño de la fuente; se reporta solo como resultado secundario, rotulado "pacientes ya vistos" (ADR-001, enmienda 1, aprobada por el responsable el 2026-12-18).
 2. Todos los experimentos usan las mismas particiones guardadas.
 3. La métrica principal es el F1 de la clase Discontinuo en la prueba inter; el F1 macro es la métrica secundaria. Ambas se reportan con intervalo de confianza por bootstrap agrupado por paciente.
 4. La prueba oficial (intra e inter) se usa una sola vez, al final.

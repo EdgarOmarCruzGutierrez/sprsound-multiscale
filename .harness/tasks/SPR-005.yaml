@@ -1,7 +1,7 @@
 task_id: SPR-005
 objective: "Auditar procedencia, integridad, semántica de etiquetas y riesgo de fuga de SPRSound en bronze y silver, y verificar la regla de extracción de id_paciente, para cerrar G1"
 owner_role: data_auditor
-status: BACKLOG
+status: DONE
 gate: G1
 context:
   - "agents/data_auditor.md; AGENTS.md reglas 2 y 3"

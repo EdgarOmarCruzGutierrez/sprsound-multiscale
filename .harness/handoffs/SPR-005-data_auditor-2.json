@@ -1,0 +1,54 @@
+{
+  "task_id": "SPR-005",
+  "role": "data_auditor",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-18",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol data_auditor", "session": "837027265868"},
+  "scope_and_assumptions": "Segunda vuelta tras el BLOCKED de SPR-005-data_auditor-1.json. Se comprobó si ADR-001 (enmienda 1), docs/solicitud.md y el brief de SPR-009 resuelven los dos hallazgos high, se buscaron contradicciones en project.toml, docs/project_plan.md y docs/architecture.md, y se repitió la auditoría de bronze y silver. La aprobación del responsable se toma del texto de la enmienda y del mensaje del coordinador; este rol no la recibió directamente. PASS cubre bronze y silver: gold no existe y la exclusión de la copia no está implementada.",
+  "changed_files": [
+    "reports/data_integrity.md",
+    "docs/data_card.md",
+    "tests/contracts/test_integridad_sprsound.py",
+    ".harness/handoffs/SPR-005-data_auditor-2.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "path": "docs/decisions/ADR-001-particiones-oficiales-y-holdout.md", "note": "La enmienda 1 fija intra como resultado secundario 'pacientes ya vistos', sin combinarla con inter ni usarla para elegir, y excluye 41279835_14.1_0_p1_2050 de la evaluación"},
+    {"kind": "observed", "path": "docs/solicitud.md", "note": "El criterio de aceptación 1 ya no contradice ADR-001"},
+    {"kind": "observed", "path": ".harness/tasks/SPR-009.yaml", "note": "Contiene el criterio de exclusión con incluido = False y motivo_exclusion = audio_duplicado_en_train"},
+    {"kind": "observed", "command": ".harness/py /private/tmp/claude-502/s/837027265868/scratchpad/auditar.py /private/tmp/claude-502/s/837027265868/scratchpad/res2.json", "exit_code": 0, "note": "Resultado idéntico byte a byte al de la primera vuelta: train∩inter 0, intra∩inter 0, train∩intra 162 de 162, 1 copia exacta de audio entre particiones. Script no versionado"},
+    {"kind": "observed", "command": ".harness/py /private/tmp/claude-502/s/837027265868/scratchpad/efecto.py", "exit_code": 0, "note": "Con la exclusión, intra pasa de 379 a 378 grabaciones y de 1004 a 1002 eventos; conserva 162 pacientes"},
+    {"kind": "observed", "command": "make contracts", "exit_code": 0, "note": "13 passed, 1 skipped (contrato gold de la demo, sin tabla)"},
+    {"kind": "observed", "command": "make gate-check G=G1", "exit_code": 0, "note": "G1 Datos: OK. Revisa la puerta, no la aprueba"},
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "191 passed, 1 skipped; validate, lint, tareas, handoffs y evals selftest OK. Ejecutado antes de anotar estos resultados en el reporte y en este handoff"}
+  ],
+  "findings": [
+    {"severity": "high", "location": "silver/grabaciones, subconjunto intra", "evidence": "162 de 162 pacientes de intra están en train. ADR-001, enmienda 1, limita intra a resultado secundario 'pacientes ya vistos'", "consequence": "Los pacientes siguen compartidos: intra no sustenta afirmaciones sobre pacientes nuevos", "remedy": "Cumplir la enmienda 1 en SPR-006, SPR-014 y SPR-016", "state": "accepted_by_owner"},
+    {"severity": "high", "location": "41279835_14.1_0_p1_2050 (intra) y 41279835_14.1_0_p1_2945 (train)", "evidence": "Mismo SHA-256 de WAV. La enmienda 1 decide excluir la copia de intra; todavía no hay código que lo haga", "consequence": "Si SPR-009 no lo implementa, intra evaluaría una grabación usada para entrenar", "remedy": "Implementarlo y probarlo en SPR-009 antes de G3", "state": "accepted_by_owner"},
+    {"severity": "medium", "location": ".harness/tasks/SPR-009.yaml, criterio de exclusión de la copia", "evidence": "Pide comprobar la exclusión en gold, pero esos eventos quedan en el conjunto final, que SPR-009 y SPR-012 tienen prohibido leer", "consequence": "El criterio no se puede comprobar como está escrito sin violar otra regla", "remedy": "Probar la función de features con datos inventados antes de escribir; SPR-014 confirma el conteo tras la apertura única", "state": "open"},
+    {"severity": "low", "location": "docs/solicitud.md, criterio de aceptación 1", "evidence": "'Ni en más de un pliegue de validación de la CV' no se cumple literalmente en una CV anidada: un paciente valida en un pliegue externo y también en pliegues internos", "consequence": "Regla ambigua para quien implemente o pruebe los pliegues", "remedy": "SPR-006 fija: en cada división, interna o externa, ningún paciente está a la vez en entrenamiento y en validación", "state": "open"},
+    {"severity": "low", "location": ".harness/tasks/SPR-014.yaml, context", "evidence": "Dice que intra 'puede no ser independiente por paciente'; está confirmado que no lo es", "consequence": "Texto desactualizado", "remedy": "El orchestrator lo actualiza y cita la enmienda 1", "state": "open"},
+    {"severity": "medium", "location": "silver/eventos, inter, clase Discontinuo", "evidence": "83 eventos de 13 pacientes; 2 pacientes aportan 52 (63 %)", "consequence": "El F1 Discontinuo inter depende mucho de 2 pacientes", "remedy": "SPR-006 lo considera al fijar la incertidumbre y el criterio de éxito", "state": "open"},
+    {"severity": "medium", "location": "silver/eventos, mezcla de clases", "evidence": "Discontinuo 5.8 % en inter frente a 14.4 % en train; Continuo 21.3 % frente a 7.6 %", "consequence": "La CV en train no anticipa bien el resultado en inter", "remedy": "Métricas por clase y limitación declarada", "state": "open"},
+    {"severity": "medium", "location": "Primeros 100 ms de las grabaciones", "evidence": "Amplitud > 5000 en 53.6 % de train, 56.5 % de intra y 37.2 % de inter; 117 eventos inician en esos 100 ms", "consequence": "Un pico del equipo puede parecer un crepitante en las escalas cortas", "remedy": "SPR-006 decide recorte o análisis de sensibilidad", "state": "open"},
+    {"severity": "low", "location": "silver/eventos.indice_evento", "evidence": "1124 grabaciones listan sus eventos fuera de orden temporal", "consequence": "Error si se usa como orden temporal", "remedy": "Ordenar por inicio_ms", "state": "open"},
+    {"severity": "low", "location": "Anotaciones de la copia exacta", "evidence": "El mismo audio tiene eventos distintos en train y en intra", "consequence": "Un caso de variación en la anotación; no permite estimar su frecuencia", "remedy": "Declararlo como limitación", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "Cuando exista gold hay que auditar características, pliegues y la exclusión de la copia; este PASS no los cubre",
+    "No se detectan copias recodificadas, remuestreadas o reescaladas que además estén desplazadas, ni una misma persona con dos IDs",
+    "Quién anotó, el acuerdo entre anotadores y el periodo de recolección no aparecen en los README de bronze",
+    "El guard bloqueó un comando por un grep de texto que nombraba la carpeta del conjunto final; se eliminó esa búsqueda y no se accedió a la carpeta"
+  ],
+  "next_handoff": {
+    "role": "statistician",
+    "question": "SPR-006: fijar el protocolo con intra como resultado secundario, 13 pacientes con Discontinuo en inter, el cambio en la mezcla de clases y el transitorio inicial",
+    "acceptance_criteria": [
+      "docs/statistical_plan.md aplica la enmienda 1 de ADR-001",
+      "La regla de pliegues dice: en cada división, interna o externa, ningún paciente está a la vez en entrenamiento y en validación",
+      "Hay una decisión escrita sobre el transitorio de los primeros 100 ms",
+      "El orchestrator corrige antes el criterio de exclusión de SPR-009 para que se pruebe sin leer el conjunto final"
+    ]
+  },
+  "human_decisions": []
+}

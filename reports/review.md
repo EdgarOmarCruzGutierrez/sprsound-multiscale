@@ -320,3 +320,52 @@ a la ruta del manifiesto. El script no escribe ningún archivo.
   - R13: el criterio del brief de SPR-004 se alineó con `particion_oficial` + `subconjunto`. Resuelto.
   - R14: abierto, opcional.
 - SPR-004 figura como DONE en `.harness/cli.py status`.
+
+# SPR-005 (2026-12-18): PASS
+
+Revisión de `reports/data_integrity.md`, `docs/data_card.md`, `tests/contracts/test_integridad_sprsound.py`, los dos
+handoffs del data_auditor y la enmienda 1 de ADR-001, frente al brief. Sesión distinta de la del auditor.
+
+## Comprobado de forma independiente
+- `make check`: código 0 (191 passed, 1 skipped). `make contracts`: código 0 (13 passed, 1 skipped).
+  `make gate-check G=G1`: código 0, `G1 Datos: OK`.
+- Recalculado desde silver (SHA-256 `4463a2720f1b` y `5b876906d40d`), sin diferencias con el informe:
+  - grabaciones, pacientes y eventos por partición y clase; pacientes con cada clase; mezcla de clases;
+  - cruces de pacientes: train∩inter 0, intra∩inter 0, train∩intra 162;
+  - Discontinuo en inter: 83 eventos, 40 grabaciones, 13 pacientes; los dos primeros aportan 32 y 20;
+  - 1,124 grabaciones no cronológicas; 117 eventos que inician antes de 100 ms; 0 solapados; 187 sin eventos, que son
+    las `Poor Quality`; etiqueta de grabación coherente en 2,496 de 2,496;
+  - intra sin la copia: 378 grabaciones, 162 pacientes, 1,002 eventos, 188 Discontinuo en 52 pacientes;
+  - anotaciones distintas en las dos copias del mismo audio.
+- `id_paciente`: los 292 IDs, el género y la edad coinciden con `SPRSound_patient_summary.csv`, descargado de nuevo del
+  mismo commit. El código de género (0 = M, 1 = F) coincide con el README de BioCAS2022.
+- Copia exacta train-intra: los dos WAV tienen el mismo prefijo de SHA-256 en el manifiesto, y la prueba del auditor, que
+  compara los hashes de todos los WAV, pasa.
+
+## No comprobado de forma independiente
+- El guard bloqueó el script de recálculo desde bronze (solo lectura; falso positivo). No se ejecutó por otra vía.
+- Por eso se apoyan solo en la evidencia del auditor: el transitorio inicial (53.6 %, 56.5 % y 37.2 %), los casi
+  duplicados (huellas y correlación) y el nuevo hash de los 5,369 archivos.
+- No se recalculó `reports/pipeline_quality.md` sección 5 (rangos) ni sección 6 (recursos).
+
+## Confirmación de la persona responsable
+- La persona responsable confirmó la enmienda 1 de ADR-001 (sus dos puntos) en el chat de la sesión revisora, 2026-12-18.
+  No es una aprobación de G1.
+
+## Hallazgos
+### R15 — low — Tres condiciones del informe ya están resueltas
+- `data_integrity.md` presenta como pendientes las condiciones 1 a 3 (dónde probar la exclusión, pliegues y contexto de
+  SPR-014). `SPR-009.yaml`, `docs/solicitud.md` y `SPR-014.yaml` se corrigieron unos 40 segundos después del handoff.
+- Consecuencia: quien lea el informe creerá que faltan. Reparación: una línea que las marque como resueltas.
+
+### R16 — low — La segunda fuente de `id_paciente` no está en bronze
+- `SPRSound_patient_summary.csv` no forma parte de la ingesta y el informe no lo dice. La evidencia es correcta, pero no
+  se repite con los datos del repositorio. Reparación: indicar que se descargó aparte y su SHA-256.
+
+### R17 — low — Los scripts de la auditoría no están versionados
+- El informe lo declara. Transitorio y casi duplicados no se pueden regenerar. Importa sobre todo para el transitorio,
+  porque SPR-006 decidirá con esa cifra. Reparación: versionar ese cálculo si G2 lo usa.
+
+## Siguiente paso
+- **orchestrator:** pasar SPR-005 a DONE y seguir el flujo de aprobación de G1. Después, SPR-006 con los hallazgos 3 a 7.
+- La exclusión de la copia sigue sin implementar: es de SPR-009 y debe verificarse antes de G3.
