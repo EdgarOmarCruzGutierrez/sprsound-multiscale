@@ -1,0 +1,41 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: silver-eventos
+name: eventos
+version: 1.0.0
+status: active
+description:
+  purpose: >-
+    Una fila por evento anotado en SPRSound BioCAS2022, con la señal del segmento centrada con la media de su
+    grabación y su duración real. La escribe transformations (SPR-004); reglas en docs/architecture.md sección 4.2.
+  limitations: >-
+    es_mixto y grabacion_mala_calidad son banderas, no filtros: la exclusión la decide G2 (SPR-006). clase es nula en
+    los eventos mixtos. La señal no se rellena ni se escala.
+  usage: Entrada de features (SPR-009 y SPR-010).
+schema:
+  - name: eventos
+    physicalType: table
+    dataGranularityDescription: Un evento de event_annotation
+    properties:
+      - {name: id_evento, logicalType: string, primaryKey: true, required: true, description: "id_grabacion + _e + índice con dos dígitos"}
+      - {name: id_grabacion, logicalType: string, required: true, relationships: [{type: foreignKey, to: grabaciones.id_grabacion}]}
+      - {name: id_paciente, logicalType: string, required: true, logicalTypeOptions: {pattern: "[0-9]+"}}
+      - {name: particion_oficial, logicalType: string, required: true, enum: [{value: train}, {value: test}]}
+      - {name: subconjunto, logicalType: string, description: "intra o inter en test; nulo en train", enum: [{value: intra}, {value: inter}]}
+      - {name: indice_evento, logicalType: integer, required: true, logicalTypeOptions: {minimum: 0}}
+      - {name: tipo_evento, logicalType: string, required: true, description: "Tipo original del JSON", enum: [{value: Normal}, {value: Rhonchi}, {value: Wheeze}, {value: Stridor}, {value: Coarse Crackle}, {value: Fine Crackle}, {value: Wheeze+Crackle}]}
+      - {name: clase, logicalType: string, description: "Tres categorías; nula solo si es_mixto", enum: [{value: Normal}, {value: Continuo}, {value: Discontinuo}]}
+      - {name: es_mixto, logicalType: boolean, required: true, description: "tipo_evento == Wheeze+Crackle; se marca, no se filtra"}
+      - {name: grabacion_mala_calidad, logicalType: boolean, required: true, description: "Copia de grabaciones.mala_calidad; se marca, no se filtra"}
+      - {name: inicio_ms, logicalType: integer, required: true, logicalTypeOptions: {minimum: 0}}
+      - {name: fin_ms, logicalType: integer, required: true, logicalTypeOptions: {minimum: 1}}
+      - {name: inicio_muestra, logicalType: integer, required: true, description: "int(inicio_ms * fs / 1000)", logicalTypeOptions: {minimum: 0}}
+      - {name: fin_muestra, logicalType: integer, required: true, description: "int(fin_ms * fs / 1000), exclusivo", logicalTypeOptions: {minimum: 1}}
+      - {name: n_muestras, logicalType: integer, required: true, description: "Longitud de senal", logicalTypeOptions: {minimum: 1}}
+      - {name: duracion_real_s, logicalType: number, required: true, description: "n_muestras / fs, sin relleno"}
+      - {name: senal, logicalType: array, required: true, description: "Muestras float32 del segmento, centradas con la media de su grabación. maxItems = 20 s a 8 kHz, mayor que cualquier grabación de BioCAS2022", logicalTypeOptions: {minItems: 1, maxItems: 160000}}
+      - {name: motivo_rechazo, logicalType: string, description: "Nulo en filas válidas. Motivo detectado antes del contrato (grabación en cuarentena, fin <= inicio, evento fuera de la grabación, tipo desconocido); una fila con texto va a cuarentena", logicalTypeOptions: {maxLength: 0}}
+    quality:
+      - {name: tabla no vacía, metric: rowCount, mustBeGreaterThan: 0}
+customProperties:
+  - {property: maxQuarantineRate, value: 0.01}

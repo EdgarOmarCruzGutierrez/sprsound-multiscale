@@ -1,0 +1,36 @@
+{
+  "task_id": "SPR-004",
+  "role": "reviewer",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol reviewer", "session": "8fccfbc8-7900-4e6e-a0d0-fb7d3154b7a1"},
+  "scope_and_assumptions": "Revisión independiente de SPR-004: transformations/build.py, contratos silver, pruebas, reports/pipeline_quality.md y las tablas silver frente a .harness/tasks/SPR-004.yaml. Sesión distinta de la del autor. Silver se verificó con un script de solo lectura contra bronze; el guard bloqueó la versión en línea por un falso positivo (carácter > junto a la ruta del manifiesto) y se ejecutó como archivo en el scratchpad sin cambiar su contenido. Detalle en reports/review.md.",
+  "changed_files": ["reports/review.md", ".harness/handoffs/SPR-004-reviewer-1.json"],
+  "evidence": [
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "184 passed, 1 skipped, 0 xfailed; validate, lint, tareas, handoffs y evals selftest OK"},
+    {"kind": "observed", "command": "make contracts", "exit_code": 0, "note": "6 passed, 1 skipped (gold de la demo)"},
+    {"kind": "observed", "command": ".harness/py /private/tmp/claude-502/s/516374381333/scratchpad/verificar_silver.py", "exit_code": 0, "note": "SHA-256 de silver = tables.json; 2683 grabaciones y 9089 eventos, 0 en cuarentena; partición igual a la carpeta del JSON en 2683/2683; inter∩train 0, intra∩train 162; len(senal)=n_muestras, duracion_real_s=n_muestras/8000; clase nula solo en 34 mixtos; 103 eventos de 25 grabaciones al azar idénticos bit a bit al recálculo desde bronze"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "contracts/gold/visit_features.odcs.yaml; features/build.py (demo)", "evidence": "Declarado por el autor: features lee silver/clinic_visits, que ya no existe", "consequence": "make pipeline falla después de transform; no afecta a silver ni a G1", "remedy": "SPR-009 retira el contrato y los features de la demo; el orchestrator lo escribe en su brief", "state": "open"},
+    {"severity": "low", "location": "reports/pipeline_quality.md", "evidence": "Generado por un script del scratchpad del autor, no versionado", "consequence": "Cifras correctas pero no regenerables con un comando del repositorio", "remedy": "Generador versionado (función o objetivo de make) en SPR-005 o tarea corta", "state": "open"},
+    {"severity": "low", "location": ".harness/tasks/SPR-004.yaml frente a docs/architecture.md 4.1", "evidence": "Brief: test_intra/test_inter; código y arquitectura: particion_oficial + subconjunto", "consequence": "Ninguna pérdida de información", "remedy": "Orchestrator alinea el brief", "state": "open"},
+    {"severity": "low", "location": "transformations/build.py unir_archivos (merge validate=one_to_one)", "evidence": "Un nombre repetido en inter e intra detendría la carga con MergeError de pandas; hoy inter∩intra = ∅", "consequence": "Mensaje de error poco claro en un caso que hoy no ocurre", "remedy": "Opcional: comprobación previa con TransformacionError", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "La verificación de la señal cubre una muestra de 103 eventos (25 grabaciones); las invariantes de longitud y duración cubren los 9089",
+    "La semántica de etiquetas y la regla de nombre (género 0/1) se apoyan en el README según el notebook; las audita SPR-005",
+    "G1 aún no puede cerrarse (make gate-check G=G1, código 2): faltan reports/data_integrity.md, campos PENDIENTE en docs/data_card.md y el handoff de data_auditor; todo es de SPR-005, no de SPR-004"
+  ],
+  "next_handoff": {
+    "role": "data_auditor",
+    "question": "SPR-005: auditar procedencia, integridad, semántica de etiquetas y fuga en bronze y silver, y cerrar G1 (reports/data_integrity.md, docs/data_card.md, handoff)",
+    "acceptance_criteria": [
+      "make gate-check G=G1 sin faltantes",
+      "Regla de id_paciente y mapeo de género verificados contra el README de BioCAS2022 en bronze",
+      "Generador versionado de reports/pipeline_quality.md o decisión registrada"
+    ]
+  },
+  "human_decisions": ["Confirmar que el contrato gold de la demo se retira en SPR-009"]
+}

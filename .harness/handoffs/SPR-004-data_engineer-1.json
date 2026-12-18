@@ -1,0 +1,124 @@
+{
+  "task_id": "SPR-004",
+  "role": "data_engineer",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {
+    "agent": "Claude Agent SDK, claude-opus-5-5, rol data_engineer",
+    "session": "data_engineer-spr004-2026-12-17"
+  },
+  "scope_and_assumptions": "Construye silver/grabaciones y silver/eventos de SPRSound BioCAS2022 desde bronze (commit bca1e514) con LayerIO, según docs/architecture.md 4.1 y 4.2 y ADR-001/ADR-002. Supuesto de diseño: la partición se representa como particion_oficial (train/test) + subconjunto (intra/inter, nulo en train), como fija la arquitectura revisada, en lugar del valor único test_intra/test_inter que menciona el brief; la información es la misma. Las exclusiones (evento mixto, mala calidad) son banderas sin filtrar filas; los pliegues y las reglas de exclusión quedan para SPR-006/SPR-009. No se abrió el conjunto final ni se envió audio fuera del equipo. No se ejecutó el pipeline completo (features/train/evaluate siguen siendo de la demo hasta SPR-009); solo `pipeline run transform`. Además de changed_files, LayerIO.write escribió data/02_silver/grabaciones.parquet, data/02_silver/eventos.parquet y data/manifests/tables.json (rutas que solo escribe core).",
+  "changed_files": [
+    "src/sprsound_multiscale/transformations/build.py",
+    "contracts/silver/grabaciones.odcs.yaml",
+    "contracts/silver/eventos.odcs.yaml",
+    "contracts/silver/clinic_visits.odcs.yaml (eliminado, git rm)",
+    "tests/unit/test_transformations.py",
+    "tests/integration/test_case.py",
+    "docs/data_pipeline.md",
+    "reports/pipeline_quality.md",
+    ".harness/handoffs/SPR-004-data_engineer-1.json"
+  ],
+  "evidence": [
+    {
+      "kind": "observed",
+      "command": "make check",
+      "exit_code": 0,
+      "note": "validate OK, ruff OK (96 archivos formateados), tareas OK, handoffs OK, pytest 184 passed y 1 skipped en 344 s, evals selftest OK"
+    },
+    {
+      "kind": "observed",
+      "command": "make contracts",
+      "exit_code": 0,
+      "note": "6 passed, 1 skipped (la tabla gold/visit_features de la demo no existe). Incluye test_materialized_table_meets_contract sobre las tablas silver reales: 0 errores de tabla y 0 filas inválidas"
+    },
+    {
+      "kind": "observed",
+      "command": "/usr/bin/time -l .harness/py -m sprsound_multiscale.pipeline run transform",
+      "exit_code": 0,
+      "note": "grabaciones rows_in 2683 = valid 2683 + quarantined 0; eventos rows_in 9089 = valid 9089 + quarantined 0; eventos_en_json 9089; archivos_wav 2683, archivos_json 2683; commit_fuente bca1e51422a42a042441010081519610ef3845d0; 9.58 s, memoria máxima 2.44 GB"
+    },
+    {
+      "kind": "observed",
+      "path": "data/manifests/tables.json",
+      "note": "Contiene silver/grabaciones (sha256 4463a2720f1b..., contrato 1.0.0) y silver/eventos (sha256 5b876906d40d..., contrato 1.0.0), con sus entradas de bronze"
+    },
+    {
+      "kind": "observed",
+      "path": "reports/pipeline_quality.md",
+      "note": "Generado por código (script de solo lectura en el scratchpad) desde silver, cuarentena y manifiestos: filas por tabla, motivos, conciliación bronze→silver (5369 = 2683 WAV + 2683 JSON + 3 documentación; 9089 eventos), partición (train 1949 grab./251 pac./6656 ev.; inter 355/41/1429; intra 379/162/1004), tipos y clases, rangos"
+    },
+    {
+      "kind": "observed",
+      "command": ".harness/py -m pytest -q tests/unit/test_transformations.py",
+      "exit_code": 0,
+      "note": "25 passed: id_paciente con nombres reales y 7 nombres mal formados que lanzan NombreInvalido; fuente desconocida y commits mezclados lanzan TransformacionError; WAV ilegible mezclado con WAV válidos va a cuarentena sin detener la carga (entrada = válidas + cuarentena en ambas tablas); límite de cuarentena por defecto detiene un lote roto; duración real sin relleno (5 ms = 40 muestras); centrado por grabación; banderas sin filtro; eventos inválidos a cuarentena con motivo; sin assert en transformations; contrato de senal solo con required/minItems/maxItems"
+    },
+    {
+      "kind": "observed",
+      "note": "Sin la marca DEMO_RETIRADA ni xfail (grep -c devolvió 0 coincidencias). Las 2 pruebas de la demo se sustituyeron por test_pipeline_end_to_end_until_silver (miniatura inventada de BioCAS2022, ingesta + silver, idempotencia por SHA-256), que pasó dentro de make check",
+      "path": "tests/integration/test_case.py"
+    },
+    {
+      "kind": "observed",
+      "note": "Regla de nombre verificada por código sobre data/manifests/bronze.json: los 5366 WAV y JSON cumplen [0-9]+_[0-9]+(\\.[0-9]+)?_[01]_p[1-4]_[0-9]+; 0 eventos con fin<=inicio y 0 fuera de la grabación; start/end llegan como texto",
+      "path": "data/manifests/bronze.json"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "location": "contracts/gold/visit_features.odcs.yaml",
+      "evidence": "El brief pide retirar los contratos de la demo. Se eliminó contracts/silver/clinic_visits.odcs.yaml, pero no el de gold: tests/contracts/test_contracts.py::test_each_layer_has_contracts exige contratos en silver y en gold, y features/build.py (demo, fuera de las rutas de esta tarea) todavía escribe gold/visit_features",
+      "consequence": "Queda un contrato gold de la demo sin tabla; make pipeline completo falla en features (silver/clinic_visits ya no existe) hasta SPR-009",
+      "remedy": "SPR-009 elimina contracts/gold/visit_features.odcs.yaml al crear eventos_caracteristicas y particiones con features nuevos",
+      "state": "open"
+    },
+    {
+      "severity": "low",
+      "location": "silver/eventos.grabacion_mala_calidad",
+      "evidence": "Las 187 grabaciones Poor Quality tienen 0 eventos (reports/pipeline_quality.md sección 4)",
+      "consequence": "La exclusión por mala calidad no cambia ningún evento en BioCAS2022; relevante para la decisión de SPR-006",
+      "remedy": "Statistician (SPR-006) lo considera al fijar las exclusiones",
+      "state": "open"
+    },
+    {
+      "severity": "low",
+      "location": "brief SPR-004 frente a docs/architecture.md 4.1",
+      "evidence": "El brief describe particion_oficial con valores train/test_intra/test_inter; la arquitectura revisada usa particion_oficial train/test + subconjunto intra/inter",
+      "consequence": "Ninguna pérdida de información; un consumidor que espere test_intra no la encontrará",
+      "remedy": "Se siguió la arquitectura; Architect confirma o ajusta",
+      "state": "open"
+    },
+    {
+      "severity": "low",
+      "location": "tests/integration/test_case.py",
+      "evidence": "Se eliminó test_unknown_category_is_not_guessed (importaba clean_visits, que ya no existe); el equivalente es tests/unit/test_transformations.py::test_unknown_event_type_is_not_guessed. test_features_do_not_use_the_future se conserva porque features sigue siendo de la demo",
+      "consequence": "Ninguna cobertura perdida para silver",
+      "remedy": "SPR-009 sustituye la prueba de features de la demo",
+      "state": "open"
+    }
+  ],
+  "risks_and_limitations": [
+    "La memoria máxima (2.44 GB) crece con el número de grabaciones porque todas las señales se cargan a la vez; suficiente para BioCAS2022 (scale = memory), no para sumar otras entregas sin procesar por lotes",
+    "silver/eventos.parquet ocupa 204 MiB; las pruebas de contratos sobre la tabla real lo leen completo",
+    "La regla de nombre y el mapeo de género (0 masculino, 1 femenino) vienen del README según el notebook; la auditoría independiente es de SPR-005 y docs/data_card.md (no editable por este rol) aún no la registra",
+    "maxQuarantineRate = 0.01 en ambas tablas es una decisión de ingeniería, no de protocolo",
+    "El centrado usa la media de la grabación completa en float32; no se comparó numéricamente con leer_wav(centrar=True) del notebook (no se encontró esa función en las celdas inspeccionadas)"
+  ],
+  "next_handoff": {
+    "role": "reviewer",
+    "question": "Revisar de forma independiente SPR-004 (transformations/build.py, contratos silver, pruebas, reports/pipeline_quality.md) y, después, pasar silver a data_auditor (SPR-005) para auditoría de procedencia, nombres, partición y conteos",
+    "acceptance_criteria": [
+      "make check y make contracts con código 0 en una sesión distinta",
+      "Conciliación bronze→silver reproducida por código: 2683 grabaciones, 9089 eventos, 0 en cuarentena",
+      "Ninguna fila filtrada por es_mixto o mala_calidad; partición asignada solo por la carpeta del JSON",
+      "Hallazgo medium del contrato gold de la demo asignado a SPR-009"
+    ]
+  },
+  "human_decisions": [
+    "Confirmar que el contrato gold de la demo se retira en SPR-009 y no en SPR-004",
+    "Commit de los cambios: lo hace la sesión principal con autorización de la persona"
+  ]
+}

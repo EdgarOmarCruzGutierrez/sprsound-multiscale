@@ -1,7 +1,8 @@
 # Canalización de datos: SPRSound
 
-Estado (2026-12-17, SPR-003): **bronze contiene la entrega BioCAS2022 de SPRSound**, 5 369 archivos verificados contra
-el árbol de git del commit fijado. Decisión de alcance de la persona responsable (`project.toml [data].sources`): solo
+Estado (2026-12-17, SPR-004): **bronze contiene la entrega BioCAS2022 de SPRSound**, 5 369 archivos verificados contra
+el árbol de git del commit fijado, y **silver contiene `grabaciones` (2 683 filas) y `eventos` (9 089 filas)**, sin
+cuarentena (sección 6). Decisión de alcance de la persona responsable (`project.toml [data].sources`): solo
 BioCAS2022, por comparabilidad con los resultados previos. Formato de bronze según ADR-002 (opción A).
 
 ## 1. Fuente
@@ -107,5 +108,61 @@ SPRSOUND_DIR="$DIR" SPRSOUND_TREE_JSON="$TREE" .harness/py -m sprsound_multiscal
 Espacio observado: descarga 717 MiB (`.git` 247 MiB), bronze 0.439 GiB; total ≈ 1.14 GiB.
 
 `config/sources.toml` queda en `mode = "sprsound"`: con `mode = "demo"`, `make pipeline` volvería a meter la demo
-sintética en bronze. Consecuencia: la prueba de integración de la demo (`tests/integration/test_case.py`) no tiene
-fuente en su carpeta temporal hasta que SPR-004 reemplace `transformations` (ver handoff SPR-003-data_engineer-2).
+sintética en bronze. Desde SPR-004 la prueba de integración (`tests/integration/test_case.py`) recorre ingesta y silver
+con una miniatura inventada de BioCAS2022.
+
+## 6. Silver (SPR-004)
+
+Código: `src/sprsound_multiscale/transformations/build.py`. Contratos: `contracts/silver/grabaciones.odcs.yaml` y
+`contracts/silver/eventos.odcs.yaml` (v1.0.0). Columnas y reglas: `docs/architecture.md` secciones 4.1 y 4.2. Se
+reproduce con `.harness/py -m sprsound_multiscale.pipeline run transform` (las etapas features, train y evaluate siguen
+siendo las de la demo hasta SPR-009; `make pipeline` completo falla en features).
+
+### 6.1 Linaje
+
+```text
+bronze sprsound/BioCAS2022/train2022_json                     --leer_json-->  partición train
+bronze sprsound/BioCAS2022/test2022_json/inter_test_json      --leer_json-->  partición test, subconjunto inter
+bronze sprsound/BioCAS2022/test2022_json/intra_test_json      --leer_json-->  partición test, subconjunto intra
+bronze sprsound/BioCAS2022/train2022_wav, test2022_wav        --leer_wav--->  señal (no define partición)
+   --unión 1 a 1 por (grupo train|test, id_grabacion)-->  silver/grabaciones  --segmentos por evento-->  silver/eventos
+bronze sprsound (LICENSE, README.md), sprsound/BioCAS2022 (README.md)  -->  excluidas de forma explícita, sin filas
+```
+
+| Tabla | Grano | Llave | Entrada | Filas de entrada | Válidas | Cuarentena |
+|---|---|---|---|---|---|---|
+| `silver/grabaciones` | grabación | `id_grabacion` | 5 fuentes de bronze | 2 683 | 2 683 | 0 |
+| `silver/eventos` | evento | `id_evento`; FK `id_grabacion` → grabaciones | JSON + WAV unidos | 9 089 | 9 089 | 0 |
+
+Detalle, conciliación y rangos: `reports/pipeline_quality.md` (generado por código).
+
+### 6.2 Reglas
+
+1. **Fuentes.** La partición se asigna por igualdad exacta de la fuente del JSON. Una fuente que no está en la tabla de
+   6.1, un `origin` sin commit o más de un commit en bronze lanzan `TransformacionError` y no se escribe nada.
+2. **Nombre de archivo (regla real, verificada).** `paciente_edad_género_punto_número`, patrón
+   `[0-9]+_[0-9]+(\.[0-9]+)?_[01]_p[1-4]_[0-9]+`; género 0 = masculino, 1 = femenino. Los 5 366 WAV y JSON de bronze lo
+   cumplen (0 excepciones, comprobado por código sobre el manifiesto). Un nombre que no lo cumple va a cuarentena con
+   motivo `nombre mal formado`; prueba `tests/unit/test_transformations.py::test_malformed_name_is_rejected`.
+3. **Archivos ilegibles.** `lector_seguro` envuelve `leer_wav` y `leer_json`; un `LecturaError` se convierte en una
+   fila con su texto en `motivo_rechazo` y la carga sigue. Los eventos de una grabación en cuarentena también van a
+   cuarentena (`grabación en cuarentena`), para que eventos de entrada = suma de `n_eventos`.
+4. **`motivo_rechazo`.** Columna de texto, nula en filas válidas; el contrato la limita a longitud 0, así que una fila
+   con motivo va a cuarentena. En `data/quarantine/<tabla>.parquet` la columna conserva el motivo detallado y `_reason`
+   el resumen del contrato.
+5. **Segmentos.** `inicio_muestra = int(inicio_ms * fs / 1000)`, `fin_muestra` igual y exclusivo; la señal se centra con
+   la media de su grabación (float32) y no se rellena: `duracion_real_s = n_muestras / fs`. Cuarentena si
+   `fin_ms <= inicio_ms`, si el evento sale de la grabación, si `start`/`end` no son enteros o si el tipo no es uno de
+   los 7 conocidos.
+6. **Banderas, no filtros.** `es_mixto` (Wheeze+Crackle, `clase` nula), `mala_calidad` y `grabacion_mala_calidad`. La
+   exclusión la aplica `features` según G2 (SPR-006). Observado: las 187 grabaciones `Poor Quality` no tienen eventos,
+   así que hoy `grabacion_mala_calidad` es falsa en los 9 089 eventos.
+7. **Límite de cuarentena.** `maxQuarantineRate = 0.01` en ambas tablas: si más del 1 % de las filas es inválido, la
+   escritura se detiene (después de guardar la cuarentena para revisarla).
+8. **Reproceso.** Idempotente: repetir la etapa con el mismo bronze produce los mismos SHA-256 de silver (prueba
+   `tests/integration/test_case.py::test_pipeline_end_to_end_until_silver`). No hay reintentos: los archivos son locales.
+
+### 6.3 Recursos
+
+Medido una vez en el equipo local: 9.6 s y 2.44 GB de memoria máxima para toda la etapa (todas las señales caben en
+memoria; `scale = "memory"`). `eventos.parquet` ocupa 204 MiB.

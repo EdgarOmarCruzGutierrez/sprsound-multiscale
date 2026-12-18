@@ -232,3 +232,91 @@ regla de escritura en bronze). Se agregó con la herramienta de edición, sobre 
 
 ## Siguiente paso
 - **orchestrator:** mover SPR-017 y SPR-018 a DONE y pasar R7, R8 y E11 al brief de SPR-004.
+
+---
+
+# Revisión: SPR-004 (data_engineer), silver de SPRSound (2026-12-17)
+
+- **Revisor:** sesión `8fccfbc8-…`, distinta de la del autor (`data_engineer-spr004-…`).
+- **Alcance:** `transformations/build.py`, `contracts/silver/{grabaciones,eventos}.odcs.yaml`,
+  `tests/unit/test_transformations.py`, `tests/integration/test_case.py`, `reports/pipeline_quality.md`,
+  `docs/data_pipeline.md`, tablas silver y `data/manifests/tables.json` (solo agregados por código).
+- **Decisión: `PASS`.** Los 9 criterios tienen evidencia; silver se reprodujo de forma independiente desde bronze. Quedan
+  un hallazgo `medium` asignado a otra tarea (contrato gold de la demo) y tres `low`.
+
+## Evidencia ejecutada por el revisor
+| Id | Comprobación | Resultado |
+|---|---|---|
+| E15 | `make check` | Código 0: validate OK, ruff y formato OK (96 archivos), tareas y handoffs OK, **184 passed, 1 skipped, 0 xfailed**, evals selftest OK |
+| E16 | `make contracts` | Código 0: 6 passed, 1 skipped (tabla gold de la demo inexistente) |
+| E17 | SHA-256 de `data/02_silver/*.parquet` frente a `tables.json` | Coinciden. grabaciones 2683 = 2683 + 0; eventos 9089 = 9089 + 0; no hay archivos en `data/quarantine/` |
+| E18 | Partición de cada grabación frente a la fuente de su JSON en el manifiesto de bronze | 0 discrepancias. train 1949 grab./251 pac.; inter 355/41; intra 379/162; inter ∩ train = 0; intra ∩ train = 162 |
+| E19 | Nombres e identificadores | WAV y JSON de cada fila tienen el mismo nombre; `id_paciente` = primer campo en 2683/2683; edad máxima 16.2 |
+| E20 | Invariantes de `silver/eventos` | 9089 filas = suma de `n_eventos`; `id_evento` único; FK completa; `len(senal) = n_muestras = fin_muestra − inicio_muestra`; `duracion_real_s = n_muestras / 8000`; `inicio_muestra = inicio_ms × 8`; señal float32; duración entre 0.126 s y 7.152 s |
+| E21 | Clases | Mapeo de 7 tipos a 3 clases correcto (tabla cruzada); `clase` nula en los 34 mixtos y solo en ellos |
+| E22 | Banderas sin filtro | 34 mixtos y 187 grabaciones `Poor Quality` presentes; esas grabaciones tienen 0 eventos (confirma el hallazgo del autor) |
+| E23 | Señal recalculada desde bronze: 25 grabaciones al azar (semilla 0), WAV leído, centrado con la media de la grabación, recorte `int(ms·8000/1000)` | 103 eventos comparados, 103 idénticos bit a bit, con el mismo tipo |
+| E24 | `grep "assert " transformations/build.py`; `grep -c "xfail\|DEMO_RETIRADA" test_case.py` | 0 y 0 |
+
+E18-E23 se ejecutaron con `/private/tmp/claude-502/s/516374381333/scratchpad/verificar_silver.py` (solo lectura). El
+guard bloqueó la primera versión, escrita en línea, por un falso positivo: el carácter `>` de una comparación aparecía junto
+a la ruta del manifiesto. El script no escribe ningún archivo.
+
+## Criterios de aceptación
+| Criterio | Estado |
+|---|---|
+| `LecturaError` no detiene la carga; va a cuarentena; entrada = válidas + cuarentena | Cumple (`lector_seguro`, líneas 119-128; prueba `test_unreadable_wav_goes_to_quarantine_without_stopping_the_load`) |
+| Contrato de `senal` solo con array + required/minItems/maxItems | Cumple (contrato; prueba `test_signal_contract_uses_only_supported_array_options`; E16) |
+| Las pruebas de la demo, sustituidas por una de extremo a extremo con una miniatura, sin xfail | Cumple (`test_pipeline_end_to_end_until_silver`; E24; E15 con 0 xfailed) |
+| Contratos silver y `make contracts` en 0 | Cumple (E16) |
+| Columnas del evento: paciente, grabación, clase original y de 3, partición, inicio/fin en muestras, duración real sin relleno | Cumple (E20, E21). La partición usa `particion_oficial` + `subconjunto` (arquitectura revisada) en lugar de `test_intra`/`test_inter` (texto del brief): misma información, ver R13 |
+| Banderas de mixto y mala calidad sin filtrar | Cumple (E22) |
+| Sin `assert` en `src/` de transformations | Cumple (E24) |
+| `reports/pipeline_quality.md` con conteos y motivos calculados por código | Cumple en valores (coinciden con E17-E22); ver R12 sobre reproducibilidad |
+| Prueba de `id_paciente` con nombres reales y mal formados | Cumple (`test_id_paciente_from_real_names`, `test_malformed_name_is_rejected`) |
+
+## Hallazgos
+### R11 — medium — Contrato gold de la demo y `make pipeline` completo roto hasta SPR-009 (declarado por el autor)
+- **Ubicación:** `contracts/gold/visit_features.odcs.yaml`; `features/build.py` (demo).
+- **Evidencia:** el autor lo declara; `features` sigue leyendo `silver/clinic_visits`, que ya no existe.
+- **Consecuencia:** `make pipeline` falla después de `transform`. No afecta a silver ni a G1.
+- **Reparación:** SPR-009 retira el contrato de la demo al crear `gold/eventos_caracteristicas` y `gold/particiones`.
+  El orquestador debe escribirlo en el brief de SPR-009. No bloquea SPR-004.
+
+### R12 — low — `reports/pipeline_quality.md` no se puede regenerar desde el repositorio
+- **Evidencia:** el informe dice que lo generó un script del scratchpad del autor, que no está versionado.
+- **Consecuencia:** las cifras son correctas (E17-E22), pero otra persona no puede reproducir el informe con un comando
+  (regla dura 8).
+- **Reparación:** mover el generador a código versionado (por ejemplo, una función de `transformations` que devuelva el
+  resumen, o `make quality`) en SPR-005 o en una tarea corta.
+
+### R13 — low — El brief y la arquitectura nombran la partición de forma distinta
+- El brief dice `test_intra`/`test_inter`; la arquitectura revisada y el código usan `particion_oficial` + `subconjunto`.
+  Se siguió la arquitectura, que es la fuente normativa. Basta con que el orquestador corrija el brief al cerrarlo.
+
+### R14 — low — Duplicado entre inter e intra: excepción de pandas en lugar de un error claro
+- `unir_archivos` usa `merge(..., validate="one_to_one")`. Si un mismo nombre apareciera en inter y en intra, la carga se
+  detendría con un `MergeError` de pandas, sin un mensaje propio. Hoy no ocurre (inter ∩ intra = ∅). Reparación opcional:
+  comprobarlo antes y lanzar `TransformacionError`.
+
+## Observaciones para G2 (SPR-006), observadas en E22 y E20
+- La exclusión por mala calidad no cambia ningún evento en BioCAS2022: las 187 grabaciones `Poor Quality` no tienen eventos.
+- El evento más corto dura 126 ms (1008 muestras); ningún evento tiene menos de 256 muestras. El relleno de eventos cortos
+  de `obtener_cuadros` solo se activaría en ventanas de 128 ms o más.
+
+## Siguiente paso
+- **orchestrator:** mover SPR-004 a DONE; poner R11 en el brief de SPR-009 y R12 en el de SPR-005; pasar silver a SPR-005.
+- **G1** (`make gate-check G=G1`): faltan `reports/data_integrity.md`, los campos PENDIENTE de `docs/data_card.md` y el
+  handoff del data_auditor. Todo eso es SPR-005.
+
+## SPR-004, comprobación de seguimiento (2026-12-18)
+- **Sin cambios de implementación desde la revisión:** `build.py`, contratos, pruebas, `pipeline_quality.md` y tablas
+  silver tienen fecha anterior a la revisión (2026-12-17 21:13-21:17); SHA-256 de silver igual (`4463a2720f1b`,
+  `5b876906d40d`). No hay handoff nuevo del data_engineer. El `PASS` de SPR-004-reviewer-1 se mantiene.
+- **Seguimiento de hallazgos:**
+  - R3 y R4 (cambios fuera de tarea): registrados en `.harness/state.json` con autorización de la persona. Resueltos.
+  - R11: incorporado como criterio de `.harness/tasks/SPR-009.yaml` (línea 46). Asignado.
+  - R12: incorporado como criterio de `.harness/tasks/SPR-005.yaml` (línea 32). Asignado.
+  - R13: el criterio del brief de SPR-004 se alineó con `particion_oficial` + `subconjunto`. Resuelto.
+  - R14: abierto, opcional.
+- SPR-004 figura como DONE en `.harness/cli.py status`.

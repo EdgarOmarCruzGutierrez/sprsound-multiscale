@@ -29,6 +29,7 @@ acceptance_criteria:
   - "Se cruza id_paciente entre train oficial, test intra y test inter, y se informa cuántos pacientes se comparten"
   - "Se reporta el número de eventos Discontinuo y de pacientes con Discontinuo en la prueba inter"
   - "Se revisan duplicados exactos o casi duplicados de audio entre particiones, y archivos sin anotación o con anotación ilegible"
+  - "Las cifras de reports/pipeline_quality.md (generado por un script no versionado) se recalculan de forma independiente y se confirman o se corrigen en reports/data_integrity.md"
   - "`make contracts` y `make gate-check G=G1` se ejecutan y su salida se cita"
 evidence_required:
   - "reports/data_integrity.md y docs/data_card.md"

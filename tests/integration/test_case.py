@@ -1,40 +1,82 @@
-"""Prueba del caso completo y de sus fugas típicas, en una carpeta temporal."""
+"""Prueba del caso completo y de sus fugas típicas, en una carpeta temporal.
 
+Extremo a extremo (SPR-004): ingesta + silver con una miniatura inventada de BioCAS2022. Las etapas features, train y
+evaluate siguen siendo las de la demo hasta SPR-009; por eso el recorrido llega hasta silver.
+"""
+
+import json
+import wave
+
+import numpy as np
 import pandas as pd
-import pytest
 
 from sprsound_multiscale import pipeline
+from sprsound_multiscale.core.layers import manifest
 from sprsound_multiscale.features.build import build_features
-from sprsound_multiscale.ingestion.ingest import SourceError
-from sprsound_multiscale.transformations.build import clean_visits
+from sprsound_multiscale.ingestion import ingest as ing
 
-# Fallo esperado y acotado: config/sources.toml está en mode = "sprsound" (SPR-003), pero
-# transformations y features siguen siendo los de la demo. SPR-004 debe sustituir estas dos
-# pruebas por una de extremo a extremo con una miniatura de BioCAS2022 y quitar esta marca.
-DEMO_RETIRADA = pytest.mark.xfail(
-    strict=True,
-    raises=SourceError,
-    reason="Pipeline de la demo retirado al ingerir SPRSound (SPR-003); se sustituye en SPR-004",
-)
+# (carpeta del JSON, carpeta del WAV, nombre) -> (etiqueta, eventos (start, end, type))
+MINIATURA = {
+    ("train2022_json", "train2022_wav", "30000001_2.0_0_p1_1"): ("Normal", [("0", "120", "Normal"), ("200", "260", "Wheeze")]),
+    ("train2022_json", "train2022_wav", "30000002_9.5_1_p3_2"): ("DAS", [("30", "90", "Fine Crackle")]),
+    ("test2022_json/inter_test_json", "test2022_wav", "40000001_4.0_1_p2_3"): ("CAS & DAS", [("0", "300", "Wheeze+Crackle")]),
+    ("test2022_json/intra_test_json", "test2022_wav", "30000001_2.0_0_p4_4"): ("Poor Quality", [("10", "50", "Stridor")]),
+}
 
 
-@DEMO_RETIRADA
-def test_pipeline_end_to_end(sandbox):
-    results = pipeline.run()
-    silver = results["transform"]
-    assert silver["raw_rows"] == silver["rows_in"] + 1  # el duplicado exacto
-    assert silver["rows_quarantined"] == 1  # la edad de 430 años
-    metrics = results["evaluate"]
-    assert metrics["logistic"]["roc_auc"]["low"] > metrics["prevalence"]["roc_auc"]["estimate"]
+def miniatura(base):
+    for (carpeta_json, carpeta_wav, nombre), (etiqueta, eventos) in MINIATURA.items():
+        js, wv = base / "BioCAS2022" / carpeta_json, base / "BioCAS2022" / carpeta_wav
+        js.mkdir(parents=True, exist_ok=True)
+        wv.mkdir(parents=True, exist_ok=True)
+        contenido = {"record_annotation": etiqueta, "event_annotation": [{"start": s, "end": e, "type": t} for s, e, t in eventos]}
+        (js / f"{nombre}.json").write_text(json.dumps(contenido), encoding="utf-8")
+        with wave.open(str(wv / f"{nombre}.wav"), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(8000)
+            w.writeframes((np.arange(3200) % 11 * 300).astype("<i2").tobytes())
+    for nombre in ("LICENSE", "README.md", "BioCAS2022/README.md"):
+        (base / nombre).write_text("documentación", encoding="utf-8")
+    archivos = [p for p in base.rglob("*") if p.is_file()]
+    arbol = {
+        "truncated": False,
+        "tree": [{"path": p.relative_to(base).as_posix(), "type": "blob", "sha": ing.git_blob_sha1(p)} for p in archivos],
+    }
+    (base.parent / "arbol.json").write_text(json.dumps(arbol), encoding="utf-8")
+    return base, base.parent / "arbol.json"
 
 
-@DEMO_RETIRADA
-def test_final_uses_unseen_patients(approved):
-    pipeline.run()
-    seen = set(pd.read_parquet(approved / "data/03_gold/visit_features.parquet")["patient_id"])
-    held = set(pd.read_parquet(approved / "data/03_gold/_holdout/visit_features.parquet")["patient_id"])
-    assert held and not seen & held
-    assert pipeline.final("prueba")["patients"] == len(held)
+def test_pipeline_end_to_end_until_silver(sandbox, tmp_path, monkeypatch):
+    fuente, arbol = miniatura(tmp_path / "descarga")
+    monkeypatch.setenv("SPRSOUND_DIR", str(fuente))
+    monkeypatch.setenv("SPRSOUND_TREE_JSON", str(arbol))
+    resultados = pipeline.run(["ingest", "transform"])
+    assert resultados["ingest"]["files"] == 11
+    silver = resultados["transform"]
+    assert silver["archivos_wav"] == silver["archivos_json"] == 4
+    assert silver["grabaciones"] == {"rows_in": 4, "rows_valid": 4, "rows_quarantined": 0, "rows_holdout": 0}
+    assert silver["eventos"] == {"rows_in": 5, "rows_valid": 5, "rows_quarantined": 0, "rows_holdout": 0}
+
+    grab = pd.read_parquet(sandbox / "data/02_silver/grabaciones.parquet")
+    ev = pd.read_parquet(sandbox / "data/02_silver/eventos.parquet")
+    assert set(ev["id_grabacion"]) <= set(grab["id_grabacion"])
+    assert len(grab) == 4 and grab["commit_fuente"].eq(silver["commit_fuente"]).all()
+    # La partición sale de la carpeta del JSON; el paciente de inter no está en train y el de intra sí (como en la fuente)
+    pacientes = ev.groupby(ev["particion_oficial"] + "/" + ev["subconjunto"].fillna("-"))["id_paciente"].agg(set)
+    assert pacientes["train/-"] == {"30000001", "30000002"}
+    assert pacientes["test/inter"] == {"40000001"} and not pacientes["test/inter"] & pacientes["train/-"]
+    assert pacientes["test/intra"] <= pacientes["train/-"]
+    # Banderas presentes, sin filtrar filas
+    assert ev["es_mixto"].sum() == 1 and ev["grabacion_mala_calidad"].sum() == 1
+    assert (ev["duracion_real_s"] == ev["n_muestras"] / 8000).all()
+    assert (ev["senal"].map(len) == ev["n_muestras"]).all()
+
+    tablas = manifest("tables")["files"]
+    assert {"silver/grabaciones", "silver/eventos"} <= tablas.keys()
+    huellas = {k: tablas[k]["sha256"] for k in ("silver/grabaciones", "silver/eventos")}
+    pipeline.run(["ingest", "transform"])  # repetir no cambia bronze ni silver
+    assert {k: manifest("tables")["files"][k]["sha256"] for k in huellas} == huellas
 
 
 def test_features_do_not_use_the_future():
@@ -53,8 +95,3 @@ def test_features_do_not_use_the_future():
     assert pd.isna(features.loc["b", "previous_marker"])
     assert features.loc["c", "previous_marker"] == 1.0
     assert features.loc["a", "previous_marker"] == 2.0
-
-
-def test_unknown_category_is_not_guessed():
-    raw = pd.DataFrame({"visit_date": ["2024-01-01"], "sex": ["desconocido"], "readmitted": [0], "_source_file": ["x"]})
-    assert clean_visits(raw)["sex"].isna().all()

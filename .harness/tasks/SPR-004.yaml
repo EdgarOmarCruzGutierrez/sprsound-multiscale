@@ -1,7 +1,7 @@
 task_id: SPR-004
 objective: "Construir las tablas silver de SPRSound (grabaciones y eventos) con id_paciente extraído del nombre de archivo, partición oficial, clase de tres categorías y duración real del evento, con contratos y cuarentena; retirar los contratos de la demo"
 owner_role: data_engineer
-status: READY
+status: DONE
 gate: G1
 context:
   - "AGENTS.md sección B: ninguna tabla silver sin contrato; filas de entrada = válidas + cuarentena"
@@ -36,7 +36,7 @@ acceptance_criteria:
   - "El contrato de silver/eventos.senal usa solo logicalType array con required, minItems y maxItems (sin unique, enum ni relationships, que lanzan ContractError sobre array); se comprueba con `make contracts`"
   - "Las pruebas test_pipeline_end_to_end y test_final_uses_unseen_patients de tests/integration/test_case.py, marcadas DEMO_RETIRADA (xfail estricto con SourceError), se sustituyen por una prueba de extremo a extremo con una miniatura de BioCAS2022 en la carpeta temporal, y la marca se elimina; se comprueba con `make check` sin xfail en ese archivo"
   - "Existen contratos en contracts/silver/ para cada tabla silver y `make contracts` termina con código 0"
-  - "Cada evento tiene id_paciente, id_grabacion, clase original y de tres categorías, particion_oficial (train, test_intra, test_inter u otras entregas), inicio y fin en muestras y duracion_real_s = muestras del segmento / 8000, calculada sin relleno"
+  - "Cada evento tiene id_paciente, id_grabacion, clase original y de tres categorías, particion_oficial (train o test) y subconjunto (intra, inter), según docs/architecture.md 4.1, inicio y fin en muestras y duracion_real_s = muestras del segmento / 8000, calculada sin relleno"
   - "Las banderas de evento mixto y de grabación de mala calidad existen como columnas, sin filtrar filas"
   - "Las validaciones en src/ usan comprobaciones explícitas que lanzan una excepción, no assert"
   - "reports/pipeline_quality.md reporta filas de entrada, válidas y en cuarentena por tabla, con sus motivos, calculados por código"

@@ -1,0 +1,40 @@
+apiVersion: v3.2.0
+kind: DataContract
+id: silver-grabaciones
+name: grabaciones
+version: 1.0.0
+status: active
+description:
+  purpose: >-
+    Una fila por grabación de SPRSound BioCAS2022 (commit fijado en bronze), con id de paciente, partición oficial y
+    etiqueta de la grabación. La escribe transformations (SPR-004); reglas en docs/architecture.md sección 4.1.
+  limitations: >-
+    mala_calidad es una bandera, no un filtro: la exclusión la decide G2 (SPR-006). particion_oficial y subconjunto
+    salen solo de la carpeta del JSON. No incluye la señal (vive en silver/eventos).
+  usage: Entrada de silver/eventos y de las auditorías de SPR-005.
+schema:
+  - name: grabaciones
+    physicalType: table
+    dataGranularityDescription: Una fila por grabación (par WAV + JSON con el mismo nombre)
+    properties:
+      - {name: id_grabacion, logicalType: string, primaryKey: true, required: true, description: "Nombre del archivo sin extensión", logicalTypeOptions: {pattern: "[0-9]+_[0-9]+(\\.[0-9]+)?_[01]_p[1-4]_[0-9]+"}}
+      - {name: id_paciente, logicalType: string, required: true, description: "Primer campo del nombre", logicalTypeOptions: {pattern: "[0-9]+"}}
+      - {name: edad_anios, logicalType: number, required: true, description: "Segundo campo del nombre", logicalTypeOptions: {minimum: 0, maximum: 18}}
+      - {name: genero, logicalType: string, required: true, description: "Tercer campo: 0 masculino, 1 femenino (README de BioCAS2022)", enum: [{value: masculino}, {value: femenino}]}
+      - {name: punto, logicalType: string, required: true, description: "Cuarto campo: punto de auscultación", enum: [{value: p1}, {value: p2}, {value: p3}, {value: p4}]}
+      - {name: particion_oficial, logicalType: string, required: true, description: "train o test, según la carpeta del JSON", enum: [{value: train}, {value: test}]}
+      - {name: subconjunto, logicalType: string, description: "intra o inter en test; nulo en train", enum: [{value: intra}, {value: inter}]}
+      - {name: etiqueta_grabacion, logicalType: string, required: true, description: "record_annotation (o recording_annotation)", enum: [{value: Normal}, {value: CAS}, {value: DAS}, {value: "CAS & DAS"}, {value: Poor Quality}]}
+      - {name: mala_calidad, logicalType: boolean, required: true, description: "etiqueta_grabacion == Poor Quality; se marca, no se filtra"}
+      - {name: fs, logicalType: integer, required: true, description: "Hz", logicalTypeOptions: {minimum: 8000, maximum: 8000}}
+      - {name: n_muestras, logicalType: integer, required: true, logicalTypeOptions: {minimum: 1}}
+      - {name: duracion_s, logicalType: number, required: true, description: "n_muestras / fs"}
+      - {name: n_eventos, logicalType: integer, required: true, description: "Longitud de event_annotation", logicalTypeOptions: {minimum: 0}}
+      - {name: archivo_wav, logicalType: string, required: true, description: "Clave de bronze del WAV"}
+      - {name: archivo_json, logicalType: string, required: true, description: "Clave de bronze del JSON"}
+      - {name: commit_fuente, logicalType: string, required: true, logicalTypeOptions: {pattern: "[0-9a-f]{40}"}}
+      - {name: motivo_rechazo, logicalType: string, description: "Nulo en filas válidas. Motivo detectado antes del contrato (archivo ilegible, WAV sin JSON, nombre mal formado); una fila con texto va a cuarentena", logicalTypeOptions: {maxLength: 0}}
+    quality:
+      - {name: tabla no vacía, metric: rowCount, mustBeGreaterThan: 0}
+customProperties:
+  - {property: maxQuarantineRate, value: 0.01}
