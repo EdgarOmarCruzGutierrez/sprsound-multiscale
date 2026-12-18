@@ -1,0 +1,33 @@
+task_id: SPR-008
+objective: "Implementar en transformations la función obtener_cuadros(seg, ventana_ms, fs=8000): cuadros de n = ventana_ms * fs / 1000 muestras con paso n // 2, relleno de eventos cortos, último cuadro anclado (y la variante original sin anclar) y error explícito con eventos vacíos"
+owner_role: data_engineer
+status: BACKLOG
+gate: G3
+context:
+  - "docs/project_plan.md, Experimento 1 paso 5 y Experimento 2 paso 2; tabla de escalas (4 ms = 32 muestras ... 128 ms = 1,024 muestras)"
+  - "docs/architecture.md: segmentación y cuadros en transformations; features y notebooks la importan"
+  - "Requiere G2 aprobada por la persona (make status muestra [x] G2)"
+inputs:
+  - "Tablas silver de SPR-004; docs/statistical_plan.md (SPR-006)"
+paths:
+  - "src/sprsound_multiscale/transformations/**"
+  - "tests/unit/test_frames.py"
+  - "docs/data_pipeline.md"
+allowed_actions:
+  - "Escribir solo en paths; ejecutar make check y pytest"
+forbidden_actions:
+  - "Usar assert para validar entradas en src/ (desaparece con python -O)"
+  - "Modificar data/01_bronze o el notebook original"
+  - "Abrir el conjunto final"
+acceptance_criteria:
+  - "Prueba por escala (4, 8, 16, 32, 64 y 128 ms a 8 kHz): tamaño de cuadro 32, 64, 128, 256, 512 y 1,024 muestras y paso igual a la mitad"
+  - "Prueba: con el anclado activo, el último cuadro termina en la última muestra del evento cuando el último inicio regular no es len(seg) - n; con la variante original se reproduce el comportamiento del notebook de antecedentes"
+  - "Prueba: un evento más corto que n se rellena con ceros hasta n y produce un solo cuadro"
+  - "Prueba: un evento vacío lanza una excepción explícita (ValueError o equivalente), y la prueba también pasa con `python -O -m pytest`"
+  - "No hay sentencias assert en src/sprsound_multiscale/transformations/ (comprobado con búsqueda en el código)"
+  - "`make check` termina con código 0"
+evidence_required:
+  - "Salida de `make check`"
+  - ".harness/handoffs/SPR-008-data_engineer-1.json con gate G3"
+dependencies: [SPR-004, SPR-006]
+risk_level: low

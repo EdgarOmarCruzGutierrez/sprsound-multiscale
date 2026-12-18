@@ -1,0 +1,24 @@
+task_id: SPR-011
+objective: "Ramas de coeficientes wavelet y de agregación estadística robusta: en espera de que el responsable las especifique (familia wavelet, niveles de descomposición, estadísticos robustos)"
+owner_role: ml_researcher
+status: NEEDS_OWNER_DECISION
+gate: G3
+context:
+  - "docs/project_plan.md, Ramas pendientes de especificar: el plan de investigación no describe aún estos experimentos; ninguna tarea empieza sin esa especificación"
+  - "Cuando exista la especificación: el statistician la congela (enmienda de G2 si G2 ya está aprobada) y el orchestrator reescribe este brief con criterios observables"
+inputs:
+  - "Especificación del responsable (pendiente)"
+paths:
+  - "src/sprsound_multiscale/features/**"
+  - "tests/unit/test_wavelet_robust_features.py"
+allowed_actions:
+  - "Ninguna implementación hasta que el brief se reescriba con la especificación"
+forbidden_actions:
+  - "Elegir familia wavelet, niveles o estadísticos robustos sin decisión del responsable"
+  - "Leer o abrir data/03_gold/_holdout o ejecutar make final"
+acceptance_criteria:
+  - "El responsable entrega la especificación y el brief se reescribe con criterios observables antes de pasar a READY"
+evidence_required:
+  - "Especificación registrada en docs/statistical_plan.md o en un ADR"
+dependencies: [SPR-010]
+risk_level: low

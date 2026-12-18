@@ -1,0 +1,41 @@
+task_id: SPR-003
+objective: "Ingerir SPRSound (commit actual de la rama principal) en bronze mediante src/sprsound_multiscale/ingestion con LayerIO, registrando el hash del commit y la licencia, en lugar de la demo sintética"
+owner_role: data_engineer
+status: DONE
+gate: G1
+context:
+  - "AGENTS.md sección B; agents/specialists/data_engineer.md"
+  - "src/sprsound_multiscale/ingestion/ingest.py (hoy genera la demo clinic_visits)"
+  - "data/manifests/bronze.json contiene solo el archivo sintético clinic_visits; G1 falla mientras exista (cli.py check_g1)"
+  - "`make demo-clean` borra los datos y métricas de la demo; es un borrado: pedir confirmación a la persona responsable antes de ejecutarlo"
+  - "Si SPR-002 (ADR-002) ya fijó el formato de bronze, seguirlo; si no, ingerir los archivos tal como vienen de la fuente y documentarlo para que el architect lo valide"
+inputs:
+  - "github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound, commit vigente de la rama principal al descargar (registrar el hash completo)"
+  - "Licencia CC BY 4.0; audio público y anonimizado"
+paths:
+  - "src/sprsound_multiscale/ingestion/**"
+  - "config/sources.toml"
+  - "tests/unit/test_ingestion.py"
+  - "docs/data_pipeline.md"
+allowed_actions:
+  - "Descargar el repositorio público SPRSound (solo lectura de la fuente)"
+  - "Escribir solo en paths; bronze se escribe exclusivamente con LayerIO.ingest"
+  - "Ejecutar `make demo-clean` después de la confirmación explícita de la persona responsable"
+  - "Ejecutar make check y pytest"
+forbidden_actions:
+  - "Editar o escribir data/01_bronze o data/manifests con herramientas de edición o comandos de shell"
+  - "Corregir, renombrar o filtrar archivos de la fuente durante la ingesta (las correcciones van en transformations, SPR-004)"
+  - "Enviar audio a servicios o modelos externos"
+  - "Abrir el conjunto final"
+  - "Aprobar puertas"
+acceptance_criteria:
+  - "data/manifests/bronze.json lista solo archivos con synthetic = false, origin que incluye la URL y el hash del commit, y license CC BY 4.0; se comprueba leyendo el manifiesto"
+  - "`make validate` termina con código 0 (hash de bronze íntegro)"
+  - "docs/data_pipeline.md registra: URL, hash del commit, fecha de descarga, número de archivos WAV y JSON por carpeta oficial (train, test intra, test inter y entregas de años posteriores si existen)"
+  - "Una prueba en tests/unit/test_ingestion.py comprueba que repetir la ingesta no cambia el manifiesto"
+evidence_required:
+  - "Salida de `make check`"
+  - "Conteos por carpeta, calculados por código, en docs/data_pipeline.md"
+  - ".harness/handoffs/SPR-003-data_engineer-1.json con gate G1"
+dependencies: []
+risk_level: low

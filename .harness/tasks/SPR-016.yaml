@@ -1,0 +1,40 @@
+task_id: SPR-016
+objective: "Documentar el proyecto y redactar el contenido del manuscrito COMIA (métodos y resultados) a partir de los resultados verificados, con limitaciones y sin afirmaciones fuera de alcance"
+owner_role: documentation
+status: BACKLOG
+gate: G6
+context:
+  - "agents/specialists/documentation.md"
+  - "project.toml out_of_scope: sin uso clínico, sin generalizar fuera de SPRSound, sin despliegue, sin deep learning en esta etapa"
+  - "El rol documentation no tiene permiso para un archivo de manuscrito separado; el contenido va en docs/methodology.md y docs/results.md salvo que la persona apruebe otra ruta mediante ADR y cambio de política"
+  - "Formato y fecha de COMIA están sin definir (docs/project_plan.md, Ramas pendientes de especificar)"
+inputs:
+  - "reports/statistical_review.md, reports/metrics/final.json y la figura principal (SPR-014)"
+  - "reports/data_integrity.md, docs/data_card.md, docs/statistical_plan.md"
+paths:
+  - "README.md"
+  - "docs/methodology.md"
+  - "docs/results.md"
+  - "docs/data_card.md"
+  - "docs/model_card.md"
+  - "reports/documentation_review.md"
+allowed_actions:
+  - "Leer el repositorio y los reportes"
+  - "Escribir solo en paths"
+forbidden_actions:
+  - "Citar cifras que no estén en reports/metrics/ o en reports/statistical_review.md"
+  - "Mezclar el 78.9 % de la regresión logística con regla de decisión ajustada con resultados de regla convencional"
+  - "Presentar los resultados históricos del notebook original como verificados"
+  - "Afirmar utilidad diagnóstica o generalización fuera de SPRSound"
+  - "Publicar o hacer git push"
+acceptance_criteria:
+  - "Cada cifra de docs/results.md y README.md coincide con reports/metrics/final.json o reports/statistical_review.md (comprobación cruzada listada en reports/documentation_review.md)"
+  - "README.md y docs/data_card.md atribuyen SPRSound con la licencia CC BY 4.0 y el hash del commit"
+  - "docs/methodology.md describe particiones por paciente, CV anidada, obtener_cuadros, las 62 variables corregidas, las 7 características multiescala, la regla de cuadros degenerados y las variantes congeladas en G2"
+  - "Las limitaciones incluyen la prueba intra no independiente (si aplica), el tamaño de la clase Discontinuo, el alcance limitado a SPRSound y las ramas wavelet y robusta no evaluadas si siguen sin especificar"
+evidence_required:
+  - "reports/documentation_review.md"
+  - "Salida de `make check`"
+  - ".harness/handoffs/SPR-016-documentation-1.json con gate G6"
+dependencies: [SPR-014]
+risk_level: low

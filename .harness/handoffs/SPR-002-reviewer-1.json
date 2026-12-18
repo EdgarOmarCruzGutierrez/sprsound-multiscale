@@ -1,0 +1,38 @@
+{
+  "task_id": "SPR-002",
+  "role": "reviewer",
+  "status": "CHANGES_REQUESTED",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol reviewer", "session": "8fccfbc8-7900-4e6e-a0d0-fb7d3154b7a1"},
+  "scope_and_assumptions": "Revisión independiente de docs/architecture.md, ADR-001 y ADR-002 frente a los criterios de .harness/tasks/SPR-002.yaml, al código de core (layers.py, holdout.py), a validate.py y a los datos ya ingeridos en bronze (solo agregados por código). Sesión distinta de la del autor (514e6409). Detalle en reports/review.md.",
+  "changed_files": ["reports/review.md", ".harness/handoffs/SPR-002-reviewer-1.json"],
+  "evidence": [
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "validate OK; 120 passed, 2 skipped, 2 xfailed; evals selftest OK"},
+    {"kind": "observed", "path": "src/sprsound_multiscale/core/layers.py", "note": "write separa _holdout por tabla y solo en gold con columna split; confirma ADR-001"},
+    {"kind": "observed", "path": "src/sprsound_multiscale/core/holdout.py", "note": "un acceso por llamada a open_holdout; is_demo solo si todo bronze es sintético"},
+    {"kind": "observed", "path": ".harness/validate.py", "note": "V03 solo prohíbe importar notebooks y tests; confirma architecture.md 6.2"},
+    {"kind": "observed", "path": "data/manifests/bronze.json", "note": "Pacientes por carpeta calculados por código: train 251, inter 41, intra 162; intra∩train 162, inter∩train 0, inter∩intra 0. Confirma los supuestos de ADR-001"},
+    {"kind": "observed", "path": "docs/architecture.md", "note": "4.1 líneas 80, 89, 90 y 12.1 usan train_json, test_json/*, que no existen en bronze"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "docs/architecture.md 4.1 (líneas 80, 89, 90), 12.1; ADR-002 contexto 2 y decisión 1", "evidence": "La regla de particion_oficial y subconjunto usa train_json y test_json/{inter,intra}_test_json; las fuentes reales son sprsound/BioCAS2022/train2022_json, test2022_wav y test2022_json/{inter,intra}_test_json", "consequence": "SPR-004 implementaría la regla normativa con carpetas inexistentes", "remedy": "Architect actualiza los nombres o define la regla por sufijo exacto, y aclara que test2022_wav no define partición", "state": "open"},
+    {"severity": "low", "location": "docs/architecture.md 2; ADR-001 contexto 5", "evidence": "Los conteos se marcan como no recalculados; el revisor los recalculó sobre bronze y coinciden", "consequence": "Etiqueta de certeza desactualizada", "remedy": "Cambiar a 'observado en bronze' al corregir el hallazgo medium", "state": "open"},
+    {"severity": "low", "location": "ADR-001, condición 3", "evidence": "is_demo() es falso en el repositorio real porque bronze ya no es sintético", "consequence": "Probar run_final con gold sintético solo es seguro en la carpeta temporal de pruebas", "remedy": "Precisarlo en ADR-001", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "ADR-001 y ADR-002 siguen en estado propuesta hasta que la persona responsable los apruebe",
+    "Las decisiones de protocolo (K de pliegues, estratificación, agregación de las 7 variables) siguen en SPR-006",
+    "La semántica de etiquetas de los JSON no se revisó (SPR-005)"
+  ],
+  "next_handoff": {
+    "role": "architect",
+    "question": "Corregir los nombres de carpeta de la regla de partición en docs/architecture.md y ADR-002, actualizar la etiqueta de los conteos y precisar la condición 3 de ADR-001",
+    "acceptance_criteria": [
+      "Ninguna mención a train_json, test_json/ o test_wav sin el prefijo real BioCAS2022/…2022 en la regla normativa",
+      "make validate con código 0",
+      "Handoff SPR-002-architect-2 que pase handoff-check"
+    ]
+  },
+  "human_decisions": ["Aprobar ADR-001 y ADR-002 después de la corrección, o pedir cambios"]
+}

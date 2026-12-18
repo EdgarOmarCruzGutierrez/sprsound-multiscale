@@ -1,0 +1,38 @@
+task_id: SPR-005
+objective: "Auditar procedencia, integridad, semántica de etiquetas y riesgo de fuga de SPRSound en bronze y silver, y verificar la regla de extracción de id_paciente, para cerrar G1"
+owner_role: data_auditor
+status: BACKLOG
+gate: G1
+context:
+  - "agents/data_auditor.md; AGENTS.md reglas 2 y 3"
+  - "docs/project_plan.md, tabla de supuestos y riesgos"
+  - "Referencia esperada (docs/solicitud.md): 2,683 grabaciones de 292 pacientes a 8 kHz [sin verificar en este repositorio]"
+  - "Riesgo conocido: la prueba oficial intra comparte pacientes con el train oficial [Probable, por verificar]"
+inputs:
+  - "bronze de SPR-003 y tablas silver de SPR-004"
+  - "docs/data_pipeline.md y reports/pipeline_quality.md"
+paths:
+  - "reports/data_integrity.md"
+  - "docs/data_card.md"
+  - "tests/contracts/**"
+allowed_actions:
+  - "Leer bronze, silver, manifiestos y la fuente pública"
+  - "Calcular agregados por código (conteos, cruces de id_paciente)"
+  - "Escribir solo en paths"
+forbidden_actions:
+  - "Modificar datos de cualquier capa"
+  - "Abrir el conjunto final ni leer data/03_gold/_holdout"
+  - "Aprobar puertas (G1 admite --auto solo si todos sus controles pasan y lo decide el flujo, no esta tarea)"
+acceptance_criteria:
+  - "reports/data_integrity.md reporta conteos de grabaciones, eventos y pacientes por partición oficial y por clase, y los compara con 2,683 grabaciones y 292 pacientes; las diferencias se explican o se marcan sin resolver"
+  - "Se verifica la regla de extracción de id_paciente con evidencia (ejemplos de nombres y conteo de IDs únicos) y se documenta en docs/data_card.md"
+  - "Se cruza id_paciente entre train oficial, test intra y test inter, y se informa cuántos pacientes se comparten"
+  - "Se reporta el número de eventos Discontinuo y de pacientes con Discontinuo en la prueba inter"
+  - "Se revisan duplicados exactos o casi duplicados de audio entre particiones, y archivos sin anotación o con anotación ilegible"
+  - "`make contracts` y `make gate-check G=G1` se ejecutan y su salida se cita"
+evidence_required:
+  - "reports/data_integrity.md y docs/data_card.md"
+  - "Salidas de `make contracts` y `make gate-check G=G1`"
+  - ".harness/handoffs/SPR-005-data_auditor-1.json con gate G1"
+dependencies: [SPR-003, SPR-004]
+risk_level: low

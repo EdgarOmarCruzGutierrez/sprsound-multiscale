@@ -1,0 +1,49 @@
+task_id: SPR-004
+objective: "Construir las tablas silver de SPRSound (grabaciones y eventos) con id_paciente extraído del nombre de archivo, partición oficial, clase de tres categorías y duración real del evento, con contratos y cuarentena; retirar los contratos de la demo"
+owner_role: data_engineer
+status: READY
+gate: G1
+context:
+  - "AGENTS.md sección B: ninguna tabla silver sin contrato; filas de entrada = válidas + cuarentena"
+  - "docs/architecture.md y ADR-001/ADR-002 (salidas de SPR-002)"
+  - "docs/project_plan.md, Experimento 1 pasos 2 y 3: se conservan la lectura de WAV y JSON, el preprocesamiento y las tres categorías; de inicio se mantienen las exclusiones de eventos mixtos y de mala calidad"
+  - "contracts/silver/clinic_visits.odcs.yaml y contracts/gold/visit_features.odcs.yaml son de la demo sintética"
+  - "Formato de nombre esperado [por verificar]: paciente_edad_sexo_ubicación_grabación; la regla real se documenta antes de usarla"
+  - "Lectores disponibles desde SPR-017: core.lectores.leer_wav (columnas id_grabacion, fs, n_muestras, senal; float32 sin centrar) y leer_json (id_grabacion, anotacion_grabacion, anotacion_eventos), para usarlos como reader de LayerIO.read_raw; el tipo array ya existe en contratos"
+  - "Fuentes reales de bronze: docs/architecture.md 4.1 y docs/data_pipeline.md sección 3. Las fuentes sprsound (LICENSE, README.md) y sprsound/BioCAS2022 (README.md) son documentación y se excluyen de silver de forma explícita, sin que detengan la carga"
+inputs:
+  - "bronze de SPRSound ingerido en SPR-003 (hash del commit en data/manifests/bronze.json)"
+  - "notebooks/00_antecedentes/SPRSound_proyecto.ipynb como referencia de lectura y preprocesamiento (solo lectura)"
+paths:
+  - "src/sprsound_multiscale/transformations/**"
+  - "contracts/**"
+  - "tests/unit/test_transformations.py"
+  - "tests/integration/test_case.py"
+  - "docs/data_pipeline.md"
+  - "reports/pipeline_quality.md"
+allowed_actions:
+  - "Leer bronze y escribir silver y cuarentena solo con LayerIO"
+  - "Crear contratos en contracts/silver/ y eliminar los de la demo"
+  - "Ejecutar make check, make contracts y pytest"
+forbidden_actions:
+  - "Modificar data/01_bronze o el notebook original"
+  - "Inferir etiquetas faltantes o descartar filas sin enviarlas a cuarentena con motivo"
+  - "Eliminar filas por exclusión de evento mixto o mala calidad: se marcan en columnas y la exclusión se aplica en features según G2"
+  - "Crear particiones train/validation (es de features)"
+  - "Abrir el conjunto final"
+acceptance_criteria:
+  - "Una grabación cuyo leer_wav o leer_json lance LecturaError no detiene la carga: transformations envuelve el lector, captura LecturaError y manda esa grabación a cuarentena con el motivo; se comprueba con una prueba que mezcla un WAV válido y uno inválido en la carpeta temporal y verifica filas de entrada = válidas + cuarentena"
+  - "El contrato de silver/eventos.senal usa solo logicalType array con required, minItems y maxItems (sin unique, enum ni relationships, que lanzan ContractError sobre array); se comprueba con `make contracts`"
+  - "Las pruebas test_pipeline_end_to_end y test_final_uses_unseen_patients de tests/integration/test_case.py, marcadas DEMO_RETIRADA (xfail estricto con SourceError), se sustituyen por una prueba de extremo a extremo con una miniatura de BioCAS2022 en la carpeta temporal, y la marca se elimina; se comprueba con `make check` sin xfail en ese archivo"
+  - "Existen contratos en contracts/silver/ para cada tabla silver y `make contracts` termina con código 0"
+  - "Cada evento tiene id_paciente, id_grabacion, clase original y de tres categorías, particion_oficial (train, test_intra, test_inter u otras entregas), inicio y fin en muestras y duracion_real_s = muestras del segmento / 8000, calculada sin relleno"
+  - "Las banderas de evento mixto y de grabación de mala calidad existen como columnas, sin filtrar filas"
+  - "Las validaciones en src/ usan comprobaciones explícitas que lanzan una excepción, no assert"
+  - "reports/pipeline_quality.md reporta filas de entrada, válidas y en cuarentena por tabla, con sus motivos, calculados por código"
+  - "Una prueba comprueba la extracción de id_paciente con nombres reales de ejemplo y falla con un nombre mal formado"
+evidence_required:
+  - "Salida de `make check` y `make contracts`"
+  - "data/manifests/tables.json con las tablas silver nuevas"
+  - ".harness/handoffs/SPR-004-data_engineer-1.json con gate G1"
+dependencies: [SPR-002, SPR-003, SPR-017]
+risk_level: low

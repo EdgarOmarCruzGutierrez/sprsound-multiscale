@@ -30,5 +30,4 @@ PENDIENTE: fuente, periodo, licencia y cómo obtenerlos. Detalle en `docs/data_c
 ## Limitaciones
 PENDIENTE
 
-## Uso de IA
-PENDIENTE: qué hicieron los agentes y qué decidió y verificó cada persona.
+

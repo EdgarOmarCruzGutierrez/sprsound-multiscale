@@ -1,0 +1,44 @@
+task_id: SPR-006
+objective: "Diseñar y documentar el protocolo de G2: unidad, partición por paciente, métrica principal F1 Discontinuo inter, líneas base, bootstrap por paciente, criterio comparativo, variantes congeladas, regla de cuadros degenerados y escalas de 64 y 128 ms"
+owner_role: statistician
+status: BACKLOG
+gate: G2
+context:
+  - "agents/statistician.md; .harness/archetype.toml: split válido para dependence = grouped es group o group_temporal; métricas válidas incluyen f1; baselines_any_of prevalence, majority, mean, median, current_rule, published_model"
+  - "project.toml [evaluation] tiene todos sus campos PENDIENTE; se congela al aprobar G2 (aprobación humana)"
+  - "docs/project_plan.md (versión reescrita): métrica principal F1 Discontinuo en prueba inter; secundaria F1 macro; IC por bootstrap agrupado por paciente; CV anidada 5 x 3 como antecedente"
+  - "No hay decisión de adopción: success_threshold debe ser un criterio de interpretación de la diferencia (por ejemplo, IC de la diferencia pareada por paciente que excluye 0)"
+  - "Las ramas wavelet y de agregación robusta no están especificadas en el plan de investigación; quedan fuera de este protocolo hasta que el responsable las especifique"
+  - "El statistician no puede escribir docs/decisions/; el orchestrator pasará a ADR las decisiones de docs/statistical_plan.md"
+inputs:
+  - "reports/data_integrity.md y docs/data_card.md (SPR-005)"
+  - "docs/architecture.md y ADR-001 (SPR-002)"
+paths:
+  - "docs/statistical_plan.md"
+  - "project.toml"
+allowed_actions:
+  - "Leer el repositorio, silver y agregados de la auditoría"
+  - "Completar solo la sección [evaluation] de project.toml"
+  - "Escribir docs/statistical_plan.md"
+forbidden_actions:
+  - "Modificar [project], [modifiers] o [data] de project.toml"
+  - "Ver resultados de la prueba oficial antes de fijar el protocolo"
+  - "Abrir el conjunto final"
+  - "Aprobar G2 (la aprueba Edgar Omar Cruz Gutiérrez con make approve)"
+acceptance_criteria:
+  - "project.toml [evaluation] queda sin PENDIENTE y `make gate-check G=G2` no reporta campos faltantes de evaluation"
+  - "docs/statistical_plan.md congela la lista de variantes que llegan a la prueba oficial (4, 8, 16 y 32 ms solas, su concatenación, Baseline de 62 variables y la línea base trivial) y establece que toda selección de variantes e hiperparámetros ocurre solo dentro de la CV anidada por paciente"
+  - "Se fija, antes de ver resultados, la regla para curtosis y factor de cresta en cuadros de varianza 0 o de solo ceros (por ejemplo, valor 0), incluida la escala de 32 muestras"
+  - "Se decide qué se calcula en las escalas de 64 y 128 ms; si no se decide, se registra que 64 ms equivale a las 62 variables y 128 ms no se usa"
+  - "Se decide si las exclusiones de eventos mixtos y de mala calidad se mantienen en el Experimento 2"
+  - "Se decide cuál versión del último cuadro (original o anclado) es la Baseline principal y que ambas se reportan"
+  - "Se define cómo se trata la prueba intra si comparte pacientes con el train oficial (reporte secundario, no independiente por paciente)"
+  - "Se define la comparación pareada entre variantes con el mismo bootstrap por paciente y la corrección o no por comparaciones múltiples"
+  - "Se define que los pesos de clase de XGBoost se calculan solo con las etiquetas del pliegue interno de entrenamiento"
+  - "Se incluye al menos una línea base de baselines_any_of (por ejemplo majority) además del modelo de 62 variables"
+evidence_required:
+  - "docs/statistical_plan.md"
+  - "Salida de `make gate-check G=G2`"
+  - ".harness/handoffs/SPR-006-statistician-1.json con gate G2"
+dependencies: [SPR-005]
+risk_level: low

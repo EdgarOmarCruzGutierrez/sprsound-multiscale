@@ -1,0 +1,54 @@
+task_id: SPR-009
+objective: "Experimento 1 (COMIA_01_Baseline): implementar describir_evento() con las 62 variables corregidas, guardar en gold las particiones por id_paciente y volver a entrenar regresión logística, XGBoost y Gradient Boosting en CV anidada"
+owner_role: ml_researcher
+status: BACKLOG
+gate: G3
+context:
+  - "docs/project_plan.md, Experimento 1 (9 pasos) y Verificación de describir_evento()"
+  - "Requiere G2 aprobada por la persona (make status muestra [x] G2)"
+  - "docs/statistical_plan.md y project.toml [evaluation] congelados en G2"
+  - "docs/architecture.md y ADR-001: la prueba oficial intra e inter se marca split = 'test' y queda en _holdout; no se usa group_split para crear otra prueba"
+  - "La lógica vive en src/; notebooks/COMIA_01_Baseline.ipynb solo importa y presenta"
+  - "Resultados previos (GB 78.0 % F1 macro CV anidada, 69.3 % F1 macro inter, 39.5 % F1 Discontinuo inter) son referencia histórica; no son objetivo de ajuste"
+inputs:
+  - "Tablas silver de SPR-004; obtener_cuadros de SPR-008; entorno de SPR-007"
+  - "notebooks/00_antecedentes/SPRSound_proyecto.ipynb (solo lectura)"
+paths:
+  - "src/sprsound_multiscale/features/**"
+  - "src/sprsound_multiscale/models/**"
+  - "src/sprsound_multiscale/evaluation/**"
+  - "config/experiments/comia_01_baseline.toml"
+  - "notebooks/COMIA_01_Baseline.ipynb"
+  - "tests/unit/test_describir_evento.py"
+  - "tests/unit/test_baseline_training.py"
+  - "docs/experiment_plan.md"
+  - "reports/experiments.md"
+allowed_actions:
+  - "Leer silver y gold; escribir gold solo con LayerIO desde features"
+  - "Entrenar solo con el train oficial, con CV anidada agrupada por id_paciente"
+  - "Escribir métricas con core.runs.write_metrics"
+forbidden_actions:
+  - "Modificar notebooks/00_antecedentes/SPRSound_proyecto.ipynb"
+  - "Leer o abrir data/03_gold/_holdout o ejecutar make final"
+  - "Ajustar escalado, imputación, selección de variables o pesos de clase con datos fuera del pliegue de entrenamiento"
+  - "Elegir variantes (último cuadro original o anclado) con la prueba oficial"
+  - "Usar assert para validar datos en src/"
+  - "Cambiar la métrica, las exclusiones o las particiones fijadas en G2"
+acceptance_criteria:
+  - "Prueba: cada cuadro de describir_evento() tiene exactamente 512 muestras"
+  - "Prueba: duracion_real = len(seg) / 8000 se calcula antes del relleno con ceros y es ese valor el que entra al vector"
+  - "Prueba: se usan las muestras finales (último cuadro anclado) y existe la variante original para comparar"
+  - "Prueba: cada cuadro produce exactamente 30 características y el vector final exactamente 62 (30 medias, 30 desviaciones estándar, duración real y máximo de la penúltima característica por cuadro)"
+  - "Prueba: la característica que antes se tomaba con F[:, -2] se selecciona por nombre, y una prueba fija su nombre y su posición en variables_espectrales"
+  - "Prueba: ningún valor NaN ni infinito; eventos cortos y señales constantes producen valores finitos; un evento vacío lanza una excepción explícita (la prueba pasa también con `python -O -m pytest`)"
+  - "Prueba: los pesos de clase de XGBoost se calculan solo con las etiquetas del pliegue interno de entrenamiento"
+  - "Gold guarda la columna split y los pliegues de CV por id_paciente; core.splits.assert_disjoint confirma que ningún id_paciente cruza particiones; el hash de esa tabla queda registrado para reutilizarlo en SPR-010"
+  - "Métricas de CV anidada de regresión logística, XGBoost, Gradient Boosting y la línea base trivial de G2, para la versión original y la corregida del último cuadro, escritas con write_metrics; reports/experiments.md las compara con la referencia histórica sin afirmar equivalencia"
+  - "notebooks/COMIA_01_Baseline.ipynb importa funciones de src/ y no define lógica de características ni de partición"
+  - "`make check` termina con código 0"
+evidence_required:
+  - "Salida de `make check`"
+  - "reports/metrics/*.json de CV con su configuración y hash de protocolo"
+  - ".harness/handoffs/SPR-009-ml_researcher-1.json con gate G3"
+dependencies: [SPR-007, SPR-008]
+risk_level: medium

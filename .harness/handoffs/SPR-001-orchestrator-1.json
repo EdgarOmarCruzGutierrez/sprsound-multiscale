@@ -1,0 +1,46 @@
+{
+  "task_id": "SPR-001",
+  "role": "orchestrator",
+  "status": "UNVERIFIED",
+  "gate": "G0",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Agent SDK, claude-opus-5-5, rol orchestrator", "session": "orchestrator-spr001-2026-12-17"},
+  "scope_and_assumptions": "Se crearon 16 briefs (SPR-001 a SPR-016) según route del arquetipo predictive, basados en docs/solicitud.md, project.toml y la versión reescrita de docs/project_plan.md (Experimentos 1 y 2, arquitectura por capas, figura principal, ramas pendientes y tabla de riesgos convertida en criterios). Los YAML se escribieron directamente porque el guard limita al orchestrator a comandos de verificación (cli.py task-new no está permitido); siguen task.schema.json. No se aprobó ninguna puerta ni se tocaron project.toml, docs/project_plan.md ni data/. Los briefs pasan task-check, pero el estado es UNVERIFIED y no PASS porque make check falla en la etapa test por un defecto de entorno (hallazgo high abierto) y la regla de handoffs no admite PASS en esas condiciones.",
+  "changed_files": [
+    ".harness/tasks/SPR-001.yaml", ".harness/tasks/SPR-002.yaml", ".harness/tasks/SPR-003.yaml", ".harness/tasks/SPR-004.yaml",
+    ".harness/tasks/SPR-005.yaml", ".harness/tasks/SPR-006.yaml", ".harness/tasks/SPR-007.yaml", ".harness/tasks/SPR-008.yaml",
+    ".harness/tasks/SPR-009.yaml", ".harness/tasks/SPR-010.yaml", ".harness/tasks/SPR-011.yaml", ".harness/tasks/SPR-012.yaml",
+    ".harness/tasks/SPR-013.yaml", ".harness/tasks/SPR-014.yaml", ".harness/tasks/SPR-015.yaml", ".harness/tasks/SPR-016.yaml",
+    ".harness/handoffs/SPR-001-orchestrator-1.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "command": ".harness/py .harness/cli.py task-check", "exit_code": 0, "note": "tareas: OK (esquema, dependencias, permisos de paths y ciclos), después de ajustar los briefs al plan reescrito"},
+    {"kind": "observed", "path": ".harness/tasks/SPR-002.yaml", "note": "Brief del architect, READY, sin dependencias"},
+    {"kind": "observed", "path": ".harness/tasks/SPR-003.yaml", "note": "Brief de ingesta del data_engineer, READY, sin dependencias"},
+    {"kind": "observed", "command": "make check", "exit_code": 2, "note": "validate, lint, tasks y handoffs OK; falla la etapa test con ModuleNotFoundError sprsound_multiscale en 3 módulos. Defecto de entorno previo a estos cambios"},
+    {"kind": "observed", "command": "ls -lO .venv/lib/python3.12/site-packages/*.pth", "exit_code": 0, "note": "_editable_impl_sprsound_multiscale.pth tiene la bandera hidden de macOS"},
+    {"kind": "observed", "command": "make evals-selftest", "exit_code": 0, "note": "26 casos OK"},
+    {"kind": "inferred", "note": "Python reciente ignora archivos .pth con la bandera hidden; por eso el paquete editable no se importa"}
+  ],
+  "findings": [
+    {"severity": "high", "location": ".venv/lib/python3.12/site-packages/_editable_impl_sprsound_multiscale.pth", "evidence": "make check sale con código 2 en la etapa test (ModuleNotFoundError: sprsound_multiscale); el .pth tiene la bandera hidden", "consequence": "Ninguna tarea puede cumplir 'make check termina con código 0'; G1 (make contracts) y G3 quedan bloqueadas por entorno", "remedy": "Persona o mlops, con confirmación: quitar la bandera hidden del .pth o reinstalar el entorno, y repetir make check", "state": "open"},
+    {"severity": "medium", "location": "src/sprsound_multiscale/core/splits.py y core/holdout.py frente a la prueba oficial de SPRSound", "evidence": "group_split crea test por hash; holdout_max_accesses = 1; SPRSound trae prueba oficial intra e inter", "consequence": "Usar group_split tal cual reasignaría la prueba oficial (regla dura 2), y dos tablas de prueba podrían consumir dos aperturas", "remedy": "SPR-002 (ADR-001) y SPR-006 lo resuelven antes del modelado", "state": "open"},
+    {"severity": "medium", "location": "docs/solicitud.md criterio 1 frente a la prueba intra", "evidence": "La prueba intra de SPRSound probablemente comparte pacientes con el train oficial [Probable, sin verificar]", "consequence": "El criterio 'ningún paciente en más de una partición' no se cumple para la prueba intra", "remedy": "SPR-005 lo mide; SPR-006 decide reportar intra como secundaria y no independiente", "state": "open"},
+    {"severity": "low", "location": ".harness/policy.toml roles.statistician.write y roles.documentation.write", "evidence": "El statistician no puede escribir docs/decisions/ y documentation no tiene ruta para un manuscrito", "consequence": "Las decisiones de G2 quedan en docs/statistical_plan.md y el orchestrator las pasa a ADR; el manuscrito vive en docs/methodology.md y docs/results.md", "remedy": "Si se quiere un archivo de manuscrito propio: ADR y cambio de política aprobados por la persona", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "Orden de G1: SPR-002 y SPR-003 en paralelo, después SPR-004 (silver) y SPR-005 (auditoría); el data_auditor no queda READY porque necesita los datos ingeridos",
+    "SPR-003 incluye make demo-clean (borrado) y SPR-007 instala dependencias: ambas exigen confirmación humana previa",
+    "SPR-011 (wavelet y agregación robusta) queda en NEEDS_OWNER_DECISION: el plan no las especifica; G3 se cierra solo con los Experimentos 1 y 2",
+    "obtener_cuadros quedó en una tarea del data_engineer (SPR-008) porque transformations solo lo escribe ese rol",
+    "Fecha y formato de COMIA siguen sin definir"
+  ],
+  "next_handoff": {"role": "architect", "question": "Ejecutar SPR-002 tras la aprobación humana de G0; en paralelo, data_engineer ejecuta SPR-003", "acceptance_criteria": ["Criterios de .harness/tasks/SPR-002.yaml", "Handoff con gate G1 que pase handoff-check"]},
+  "human_decisions": [
+    "Aprobar G0: make approve G=G0 BY=\"EdgarOmarCruzGutierrez\" PHRASE=\"APRUEBO G0\"",
+    "Reparar el entorno (bandera hidden del .pth) o autorizar a mlops a hacerlo",
+    "Confirmar el borrado de la demo (make demo-clean) cuando SPR-003 lo pida",
+    "Especificar las ramas wavelet y de agregación robusta (SPR-011)",
+    "Decidir si el manuscrito necesita un archivo propio (requiere ADR y cambio de política)"
+  ]
+}

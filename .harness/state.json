@@ -1,5 +1,13 @@
 {
-  "fase_actual": "G0_encuadre",
+  "fase_actual": "G1",
   "mejor_metrica": null,
-  "notas_handoff": []
+  "notas_handoff": [
+    {
+      "fecha": "2026-12-17",
+      "agente": "Claude Code sesión principal (514e6409), rol orchestrator",
+      "hecho": "Cambios fuera de tarea, autorizados por la persona responsable en el chat: (1) .gitignore '.venv/' -> '.venv' (2026-12-17 21:52Z) porque .venv pasó a ser enlace simbólico a ~/.venvs/sprsound-multiscale tras el problema de iCloud con .pth ocultos; (2) tests/integration/test_case.py: marca DEMO_RETIRADA, xfail strict con raises=SourceError, en test_pipeline_end_to_end y test_final_uses_unseen_patients (22:53Z), porque config/sources.toml pasó a mode=sprsound en SPR-003 y transformations/features siguen siendo de la demo; SPR-004 tiene el criterio de sustituirlas y quitar la marca. SPR-003 revisado PASS y movido a DONE.",
+      "pendiente": "SPR-002 vuelve al architect por CHANGES_REQUESTED (vuelta 1); SPR-018 para el hallazgo medium de ingest.py; SPR-017 READY",
+      "bloqueos": "ninguno"
+    }
+  ]
 }

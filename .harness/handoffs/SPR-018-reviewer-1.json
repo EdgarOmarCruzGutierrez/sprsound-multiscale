@@ -1,0 +1,28 @@
+{
+  "task_id": "SPR-018",
+  "role": "reviewer",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol reviewer", "session": "8fccfbc8-7900-4e6e-a0d0-fb7d3154b7a1"},
+  "scope_and_assumptions": "Revisión independiente de ingestion/ingest.py, tests/unit/test_ingestion.py y docs/data_pipeline.md frente a .harness/tasks/SPR-018.yaml, que corrige el hallazgo medium de SPR-003-reviewer-1. Sesión distinta de la del autor (514e6409). No se ejecutó ninguna ingesta. Detalle en reports/review.md.",
+  "changed_files": ["reports/review.md", ".harness/handoffs/SPR-018-reviewer-1.json"],
+  "evidence": [
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "156 passed, 2 skipped, 2 xfailed; el error de lint de SPR-017 que dejó UNVERIFIED al autor ya no existe"},
+    {"kind": "observed", "path": "src/sprsound_multiscale/ingestion/ingest.py", "note": "run() llama a load_tree_listing, que lanza SourceError si falta la variable, el archivo o la lista tree; ingest_sprsound lanza SourceError sin listado; verify_head compara git rev-parse HEAD si hay .git; todo antes de la primera copia"},
+    {"kind": "observed", "path": "tests/unit/test_ingestion.py", "note": "test_run_without_tree_listing_leaves_bronze_unchanged compara manifiesto y bytes de bronze antes y después; más pruebas de listado inexistente, mal formado, sin listado y descarga git en otro commit"},
+    {"kind": "observed", "command": "shasum -a 256 data/manifests/bronze.json", "exit_code": 0, "note": "13eabe58…bd58, igual que tras SPR-003"},
+    {"kind": "observed", "path": "docs/data_pipeline.md", "note": "Sección 4, regla 3: verificación obligatoria y cómo dar el listado"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "ingest.py run() e ingest_sprsound()", "evidence": "Hallazgo de SPR-003-reviewer-1", "consequence": "—", "remedy": "Corregido en SPR-018 y verificado", "state": "resolved"},
+    {"severity": "low", "location": "ingest.py, verify_head y load_tree_listing", "evidence": "Sin .git en la descarga, nada ata el listado del árbol al commit configurado (riesgo declarado por el autor)", "consequence": "Una descarga sin .git con un listado de otro commit pasaría la verificación", "remedy": "Opcional: guardar commit.tree.sha en config/sources.toml y compararlo con tree_listing['sha']", "state": "open"}
+  ],
+  "risks_and_limitations": ["La versión nueva no se ejecutó con la descarga real (no se pidió reingesta)"],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Mover SPR-018 a DONE; decidir si el hallazgo low del SHA del árbol se agenda",
+    "acceptance_criteria": ["SPR-018 en DONE"]
+  },
+  "human_decisions": []
+}

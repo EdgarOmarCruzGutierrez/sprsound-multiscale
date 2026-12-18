@@ -1,0 +1,57 @@
+{
+  "task_id": "SPR-002",
+  "role": "architect",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Agent SDK, claude-opus-5-5, rol architect", "session": "architect-spr002-2026-12-17"},
+  "scope_and_assumptions": "Arquitectura de datos y de experimentos de SPRSound: tablas silver (grabaciones, eventos) y gold (particiones, eventos_caracteristicas) con grano, columnas y componente que las escribe; mapeo de la partición oficial a split; ubicación de obtener_cuadros (transformations/cuadros.py, puro) y de describir_evento y multiescala (features/extractores.py); interfaz común de extractores y variantes; estructura de COMIA_01 y COMIA_02; figura principal en evaluation; dependencias para SPR-007. Solo se escribieron docs/architecture.md y los dos ADR. No se descargó SPRSound ni se ejecutó código de datos: los conteos de la fuente vienen de las salidas guardadas del notebook de antecedentes y el tamaño en memoria de la señal es inferido. No se tocaron las rutas de SPR-003. Las decisiones de protocolo (K de pliegues, estratificación, exclusiones, agregación de las 7 variables por cuadro, cuadros degenerados, escalas de 64 y 128 ms, base principal) quedan para SPR-006.",
+  "changed_files": [
+    "docs/architecture.md",
+    "docs/decisions/ADR-001-particiones-oficiales-y-holdout.md",
+    "docs/decisions/ADR-002-formato-de-ingesta-bronze.md",
+    ".harness/handoffs/SPR-002-architect-1.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "command": "make validate", "exit_code": 0, "note": "validate: OK después de escribir los tres documentos"},
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "validate, lint, format, tareas, handoffs, 122 pruebas pasan y 2 omitidas, evals selftest OK. El primer intento salió con código 2 porque ruff format reformatea el bloque Python de docs/architecture.md; se aplicó el formato y se repitió"},
+    {"kind": "observed", "path": "docs/architecture.md", "note": "Tablas silver y gold (sección 4), split y conjunto final (5), cuadros, regla de importación features -> transformations.cuadros e interfaz de extractores (6), models y evaluation con figura (7), notebooks (8), extensiones de core (9), dependencias (10), fallas (11), supuestos (12)"},
+    {"kind": "observed", "path": "docs/decisions/ADR-001-particiones-oficiales-y-holdout.md", "note": "split train/test desde la carpeta oficial, sin validation fija; pliegues en gold/particiones; una tabla gold con filas test implica 1 apertura frente a holdout_max_accesses = 1"},
+    {"kind": "observed", "path": "docs/decisions/ADR-002-formato-de-ingesta-bronze.md", "note": "Bronze por archivo con source sprsound/<carpeta> y commit en origin; alternativa del zip descartada"},
+    {"kind": "observed", "path": "src/sprsound_multiscale/core/holdout.py", "note": "Cada llamada a open_holdout agrega una línea al registro antes de leer; base de la cuenta de aperturas"},
+    {"kind": "observed", "path": "src/sprsound_multiscale/core/contracts.py", "note": "TYPE_CHECKS no tiene tipo array: silver/eventos.senal no puede escribirse sin extender core"},
+    {"kind": "observed", "path": ".harness/validate.py", "note": "V03 solo prohíbe importar notebooks y tests; no revisa importaciones entre componentes. V05 marca open/read_text fuera de ingestion y core"},
+    {"kind": "inferred", "note": "Conteos de la fuente (2,683 grabaciones, 9,089 eventos, 292 pacientes; intra 162 pacientes todos en train; inter 41 sin cruce) tomados de las salidas del notebook de antecedentes, no recalculados con el commit actual"},
+    {"kind": "inferred", "note": "Señal de los eventos en float32 del orden de 0.5 GB; sin medir"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "src/sprsound_multiscale/core/contracts.py (TYPE_CHECKS)", "evidence": "Solo admite string, integer, number, boolean, date y timestamp; otro logicalType lanza ContractError y una columna sin contrato invalida la tabla", "consequence": "SPR-004 no puede escribir silver/eventos con la columna senal; features no puede leer audio de bronze", "remedy": "Tarea nueva para coder antes de SPR-004: logicalType array en contratos, core/lectores.py (leer_wav, leer_json) y core.runs.read_metrics/save_figure (docs/architecture.md sección 9)", "state": "open"},
+    {"severity": "medium", "location": "Componentes transformations y evaluation frente a validate.py V05", "evidence": "wave.open en transformations y la lectura de reports/metrics/*.json en evaluation se marcan como lectura directa", "consequence": "Sin lectores en core, la implementación fallaría la validación o tentaría a esquivarla con otro nombre de función", "remedy": "Lectores y read_metrics en core (misma tarea de coder); se pasan como reader a LayerIO.read_raw", "state": "open"},
+    {"severity": "medium", "location": ".harness/tasks/SPR-009.yaml criterio de assert_disjoint", "evidence": "Según el notebook, los 162 pacientes de intra están en el train oficial; assert_disjoint sobre todas las filas fallaría", "consequence": "El criterio no se puede cumplir tal como está escrito", "remedy": "Orchestrator ajusta el criterio: assert_disjoint sobre train + inter; intra se trata en SPR-006", "state": "open"},
+    {"severity": "low", "location": ".harness/policy.toml roles.ml_researcher.write", "evidence": "contracts/** solo lo escribe data_engineer; los contratos de gold/particiones y gold/eventos_caracteristicas son necesarios para SPR-009 y SPR-010 (ml_researcher)", "consequence": "SPR-009 no puede crear sus contratos gold", "remedy": "El orchestrator asigna los contratos gold a data_engineer, o la persona aprueba un cambio de política con ADR", "state": "open"},
+    {"severity": "low", "location": ".harness/tasks/SPR-004.yaml contexto", "evidence": "El brief enumera particion_oficial como train, test_intra, test_inter; la arquitectura usa particion_oficial train/test y subconjunto intra/inter", "consequence": "Nombres de columna distintos entre brief e interfaz", "remedy": "SPR-004 sigue docs/architecture.md sección 4", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "No se midió el tamaño real de la señal en memoria ni el tiempo de la CV anidada; ninguna cifra de rendimiento se afirma",
+    "Los conteos de la fuente vienen del notebook de antecedentes y quizá de otra versión de SPRSound; SPR-003 y SPR-005 los recalculan",
+    "K_ext = 5 y K_int = 3 y la estratificación por clase son propuestas tomadas de los antecedentes; los ratifica SPR-006 antes de crear gold/particiones",
+    "La agregación por evento de las 7 variables por cuadro no está especificada en el plan; sin ella no se puede fijar el número de columnas multiescala",
+    "Un fallo de run_final después de abrir el conjunto final consume el único acceso; la mitigación (comprobación previa y ensayo con datos sintéticos) depende de su implementación",
+    "ADR-002 coincide con la implementación en curso de SPR-003, que no se ejecutó en esta tarea"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Crear una tarea de coder para las extensiones de core (docs/architecture.md sección 9) como dependencia de SPR-004, ajustar el criterio de assert_disjoint de SPR-009 y asignar los contratos gold; después siguen SPR-004 (data_engineer) y SPR-005 (data_auditor)",
+    "acceptance_criteria": [
+      "Existe una tarea READY de coder con: logicalType array en core/contracts.py, core/lectores.py con leer_wav y leer_json, core.runs.read_metrics y save_figure, con pruebas y make check en 0",
+      "SPR-004 depende de esa tarea y usa los nombres de columna de docs/architecture.md sección 4",
+      "SPR-009 aplica assert_disjoint a train + inter",
+      "Los contratos gold tienen un rol con permiso de escritura"
+    ]
+  },
+  "human_decisions": [
+    "Si el commit actual trae entregas de prueba posteriores a 2022, decidir si entran al protocolo (ADR-002, punto 5)",
+    "Aprobar ADR-001 y ADR-002 o pedir cambios",
+    "Si se prefiere que ml_researcher escriba contratos gold, aprobar el cambio de policy.toml con un ADR"
+  ]
+}

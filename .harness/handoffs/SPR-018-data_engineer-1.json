@@ -1,0 +1,46 @@
+{
+  "task_id": "SPR-018",
+  "role": "data_engineer",
+  "status": "UNVERIFIED",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol data_engineer", "session": "514e6409-6503-4511-926b-dd23dc82c350"},
+  "scope_and_assumptions": "Corrección del hallazgo medium de SPR-003-reviewer-1: la verificación contra el commit pasa a ser obligatoria en la ingesta de SPRSound. Solo se tocaron ingest.py, tests/unit/test_ingestion.py y docs/data_pipeline.md. No se reingirió, no se descargó SPRSound y no se tocó bronze ni su manifiesto. Estado UNVERIFIED solo por un motivo: `make check` completo terminó con código 2 en lint por un archivo de SPR-017 (tests/unit/test_core_extensiones.py), que está fuera de mi alcance; todos los demás objetivos de make check pasaron por separado.",
+  "changed_files": [
+    "src/sprsound_multiscale/ingestion/ingest.py",
+    "tests/unit/test_ingestion.py",
+    "docs/data_pipeline.md",
+    ".harness/handoffs/SPR-018-data_engineer-1.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "path": "src/sprsound_multiscale/ingestion/ingest.py", "note": "run(): load_tree_listing() lanza SourceError si la variable de tree_listing_env (SPRSOUND_TREE_JSON) falta, apunta a un archivo inexistente o no tiene la lista `tree`. ingest_sprsound(): tree_listing=None ahora lanza SourceError; verify_head() exige que `git rev-parse HEAD` sea el commit configurado si la descarga tiene .git. Todo ocurre antes de la primera copia. Diff frente a la base: +54 / -9 líneas"},
+    {"kind": "observed", "path": "tests/unit/test_ingestion.py", "note": "+112 líneas, solo pruebas nuevas; las de SPR-003 no cambiaron. Prueba negativa principal: test_run_without_tree_listing_leaves_bronze_unchanged (en la carpeta temporal: ingiere un lote verificado, altera LICENSE, ejecuta run() sin SPRSOUND_TREE_JSON, espera SourceError y compara manifiesto y bytes de bronze antes y después). Otras: listado inexistente, listado mal formado, ingest_sprsound sin listado, descarga git en otro commit (repositorio git real en tmp) y caso positivo de run() con listado"},
+    {"kind": "observed", "command": ".harness/py -m pytest tests/unit/test_ingestion.py -q", "exit_code": 0, "note": "14 passed"},
+    {"kind": "observed", "command": "make check", "exit_code": 2, "note": "validate: OK; lint falló solo con 2 errores (I001, RUF100) en tests/unit/test_core_extensiones.py, archivo de SPR-017 que está en curso; make se detuvo ahí"},
+    {"kind": "observed", "command": ".harness/py -m ruff check . --exclude tests/unit/test_core_extensiones.py && .harness/py -m ruff format --check . --exclude tests/unit/test_core_extensiones.py", "exit_code": 0, "note": "lint limpio en todo lo demás, incluidos mis archivos"},
+    {"kind": "observed", "command": "make tasks", "exit_code": 0, "note": "task-check y handoff-check"},
+    {"kind": "observed", "command": "make test", "exit_code": 0, "note": "156 passed, 2 skipped, 2 xfailed en 443.90 s; incluye la idempotencia y las negativas de SPR-003"},
+    {"kind": "observed", "command": "make evals-selftest", "exit_code": 0, "note": "evals selftest: OK"},
+    {"kind": "observed", "command": "shasum -a 256 data/manifests/bronze.json", "exit_code": 0, "note": "13eabe58f06b7161b093b0bdaadd22e107991de11da6429bdc98a7b22eb9bd58 antes y después del trabajo; coincide con el valor de docs/data_pipeline.md"},
+    {"kind": "observed", "path": "docs/data_pipeline.md", "note": "Sección 4, regla 3: la verificación es obligatoria, qué casos lanzan SourceError y cómo se entrega el listado (respuesta JSON de git/trees/<commit>?recursive=1, ruta en SPRSOUND_TREE_JSON). Incluye el límite conocido del listado"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "src/sprsound_multiscale/ingestion/ingest.py (antes: run() líneas 164-166, ingest_sprsound líneas 103-104)", "evidence": "Hallazgo de SPR-003-reviewer-1: sin SPRSOUND_TREE_JSON no se verificaba nada. Ahora lanza SourceError y bronze queda sin cambios (test_run_without_tree_listing_leaves_bronze_unchanged)", "consequence": "Una reingesta ya no puede registrar un commit que nadie comprobó", "remedy": "Implementado en esta tarea", "state": "resolved"},
+    {"severity": "low", "location": "tests/unit/test_core_extensiones.py líneas 3-13 y 204 (SPR-017)", "evidence": "make check: ruff I001 (orden de imports) y RUF100 (noqa A002 sin uso); código de salida 2", "consequence": "make check queda en rojo para todo el repositorio hasta que SPR-017 lo corrija; no se debe a SPR-018", "remedy": "El coder de SPR-017 ejecuta `ruff check --fix` y `ruff format` sobre su archivo", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "Un listado de git/trees trae el hash del árbol, no el del commit: el código no puede probar por sí solo que el listado corresponde al commit configurado. Lo cubren la URL con que se obtiene y, si la descarga tiene .git, la comprobación de HEAD. Una descarga sin .git junto con un listado de otro commit no se detectaría",
+    "No se ejecutó la ingesta real con esta versión; bronze actual (5369 archivos, commit bca1e514) no se tocó",
+    "El criterio 'make check en código 0' queda pendiente de que SPR-017 corrija su lint"
+  ],
+  "next_handoff": {
+    "role": "reviewer",
+    "question": "Revisión independiente de SPR-018 cuando SPR-017 deje lint en verde: confirmar que no quedan rutas de ingesta sin verificación y volver a ejecutar make check",
+    "acceptance_criteria": [
+      "make check termina con código 0",
+      "run() en mode sprsound sin SPRSOUND_TREE_JSON lanza SourceError y bronze y su manifiesto quedan iguales (prueba en tests/unit/test_ingestion.py)",
+      "SHA-256 de data/manifests/bronze.json sigue siendo 13eabe58...bd58"
+    ]
+  },
+  "human_decisions": []
+}

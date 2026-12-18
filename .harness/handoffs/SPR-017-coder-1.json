@@ -1,0 +1,45 @@
+{
+  "task_id": "SPR-017",
+  "role": "coder",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Agent SDK, claude-opus-5-5, rol coder", "session": "coder-spr017-2026-12-17"},
+  "scope_and_assumptions": "Implementa la sección 9 de docs/architecture.md: logicalType array en core/contracts.py, core/lectores.py (leer_wav, leer_json) y read_metrics/save_figure en core/runs.py, con pruebas. No se tocaron data/, policy.toml, validate.py, guard.py, ingestion, docs ni dependencias. Supuesto: la sección 9 de SPR-002 (en REVIEW) no cambia; si cambia, esta tarea se ajusta. Nombres de columnas de los lectores elegidos por el coder (id_grabacion, fs, n_muestras, senal; id_grabacion, anotacion_grabacion, anotacion_eventos): SPR-004 los mapea a silver. Los lectores lanzan LecturaError(ValueError) y no producen filas de cuarentena: esa decisión queda en transformations.",
+  "changed_files": [
+    "src/sprsound_multiscale/core/contracts.py",
+    "src/sprsound_multiscale/core/lectores.py",
+    "src/sprsound_multiscale/core/runs.py",
+    "tests/unit/test_core_extensiones.py",
+    "reports/implementation_notes.md",
+    ".harness/handoffs/SPR-017-coder-1.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "command": ".harness/py -m pytest -q tests/unit/test_core_extensiones.py", "exit_code": 0, "note": "30 passed, ninguna omitida ni xfail. Una primera ejecución falló por un error de la prueba (muestras con media exactamente 0); se corrigió el dato de prueba, no el código"},
+    {"kind": "observed", "command": ".harness/py -O -m pytest -q tests/unit/test_core_extensiones.py", "exit_code": 0, "note": "30 passed con asserts desactivados: las comprobaciones de error del código usan raise"},
+    {"kind": "observed", "command": "make validate", "exit_code": 0, "note": "validate: OK; V05 no marca core/lectores.py"},
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "validate OK, ruff OK, tareas y handoffs OK, 156 passed, 2 skipped, 2 xfailed en 449.88 s, evals selftest OK. Los 2 skipped son tests/contracts/test_contracts.py:35 (tabla todavía no existe) y los 2 xfailed son tests/integration/test_case.py (marcador DEMO_RETIRADA, preexistente, ajeno a esta tarea)"},
+    {"kind": "observed", "command": "leer_wav y leer_json sobre un WAV y un JSON reales de bronze (solo lectura)", "exit_code": 0, "note": "WAV 41166273_3.9_0_p1_2291: fs 8000, 73728 muestras, float32 en [-0.125, 0.195]; JSON 41186340_6.6_0_p3_3038: Normal, 3 eventos"},
+    {"kind": "observed", "path": "src/sprsound_multiscale/core/lectores.py", "note": "Módulo nuevo; no importa matplotlib ni dependencias nuevas (wave, json, numpy, pandas)"},
+    {"kind": "observed", "command": "git diff --stat -- src/sprsound_multiscale/core", "exit_code": 0, "note": "contracts.py +44, runs.py +35, sin líneas borradas: comportamiento previo de check, write_metrics, save_model y load_model intacto"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "core/lectores.py frente a LayerIO.read_raw y docs/architecture.md sección 11", "evidence": "read_raw llama al reader por archivo y concatena; una LecturaError detiene la lectura de toda la fuente", "consequence": "Un solo WAV inválido impediría cargar todo si SPR-004 pasa leer_wav directamente, en vez de mandarlo a cuarentena como dice la sección 11", "remedy": "SPR-004 envuelve el lector: captura LecturaError y devuelve una fila con el motivo para la cuarentena", "state": "open"},
+    {"severity": "low", "location": "core/contracts.py, logicalType array", "evidence": "unique, primaryKey, enum, relationships y opciones distintas de minItems/maxItems lanzan ContractError sobre arrays; las reglas de calidad library (nullValues, invalidValues...) no se probaron con columnas array", "consequence": "Un contrato de silver/eventos que use esas reglas sobre senal fallará o se comportará sin prueba", "remedy": "Usar solo required y minItems/maxItems en senal; si hace falta otra regla, tarea nueva", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "No se probó la ida y vuelta a parquet de una columna array (lo hace LayerIO.write en SPR-004); pyarrow la guarda como list<float>",
+    "save_figure no es atómica: si savefig falla a medias puede quedar un PNG sin su JSON de procedencia",
+    "leer_json no convierte start/end (texto en SPRSound) ni valida tipos de evento: eso queda en transformations y el contrato de silver"
+  ],
+  "next_handoff": {
+    "role": "tester",
+    "question": "Verificar de forma independiente las extensiones de core de SPR-017 y luego pasar a reviewer en otra sesión",
+    "acceptance_criteria": [
+      "Pruebas negativas adicionales del tipo array (columna mixta, arrays vacíos con minItems, dtype float16) pasan o revelan un defecto concreto",
+      "leer_wav rechaza un WAV real con cabecera alterada y acepta los de bronze en una muestra",
+      "make check termina con código 0"
+    ]
+  },
+  "human_decisions": []
+}

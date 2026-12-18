@@ -1,0 +1,75 @@
+{
+  "task_id": "SPR-017",
+  "role": "reviewer",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {
+    "agent": "Claude Code, claude-opus-5-5, rol reviewer",
+    "session": "8fccfbc8-7900-4e6e-a0d0-fb7d3154b7a1"
+  },
+  "scope_and_assumptions": "Revisión independiente de core/contracts.py (tipo array), core/lectores.py, core/runs.py (read_metrics, save_figure) y tests/unit/test_core_extensiones.py frente a .harness/tasks/SPR-017.yaml. Sesión distinta de la del coder. Los lectores se ejecutaron en solo lectura sobre todo bronze, con resultados agregados. Detalle en reports/review.md.",
+  "changed_files": [
+    "reports/review.md",
+    ".harness/handoffs/SPR-017-reviewer-1.json"
+  ],
+  "evidence": [
+    {
+      "kind": "observed",
+      "command": "make check",
+      "exit_code": 0,
+      "note": "validate OK; lint y formato OK; tareas y handoffs OK; 156 passed, 2 skipped, 2 xfailed (preexistentes, test_case.py); evals selftest OK"
+    },
+    {
+      "kind": "observed",
+      "command": ".harness/py -O -m pytest -q tests/unit/test_core_extensiones.py",
+      "exit_code": 0,
+      "note": "30 passed; ningún skip ni xfail en el archivo"
+    },
+    {
+      "kind": "observed",
+      "note": "Script de solo lectura del revisor (ver reports/review.md E10-E12): leer_wav sobre los 2683 WAV de bronze: 0 errores, float32, longitud = n_muestras, rango [-0.9992, 0.9998]",
+      "path": "src/sprsound_multiscale/core/lectores.py"
+    },
+    {
+      "kind": "observed",
+      "note": "Script de solo lectura del revisor (ver reports/review.md E10-E12): leer_json sobre los 2683 JSON: 0 errores; clave record_annotation en todos; 9089 eventos con start, end y type; 7 tipos",
+      "path": "src/sprsound_multiscale/core/lectores.py"
+    },
+    {
+      "kind": "observed",
+      "note": "Script de solo lectura del revisor (ver reports/review.md E10-E12): contracts.check con array: rechaza vacío con minItems 1, bool, 2-D, NaN, texto, escalar y nulo requerido; acepta float32, float16 y lista de enteros; parquet conserva float32",
+      "path": "src/sprsound_multiscale/core/contracts.py"
+    }
+  ],
+  "findings": [
+    {
+      "severity": "low",
+      "location": "core/lectores.py frente a LayerIO.read_raw",
+      "evidence": "Una LecturaError corta la lectura de toda la fuente (hallazgo del coder); con el bronze actual hay 0 errores",
+      "consequence": "Un archivo ilegible futuro impediría cargar toda la fuente en lugar de mandarlo a cuarentena",
+      "remedy": "SPR-004 envuelve el lector y produce una fila de cuarentena con el motivo",
+      "state": "open"
+    },
+    {
+      "severity": "low",
+      "location": "core/contracts.py y core/runs.py",
+      "evidence": "unique, enum y relationships sobre array lanzan ContractError; save_figure no es atómica (declarado por el coder)",
+      "consequence": "Limitaciones conocidas, sin defecto",
+      "remedy": "El contrato de silver/eventos.senal usa solo required y minItems/maxItems",
+      "state": "open"
+    }
+  ],
+  "risks_and_limitations": [
+    "No se probó LayerIO.write de punta a punta con una columna array y un contrato real (lo hará SPR-004)"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Mover SPR-017 a DONE y pasar a SPR-004 el requisito de envolver los lectores para la cuarentena",
+    "acceptance_criteria": [
+      "SPR-017 en DONE",
+      "El brief de SPR-004 exige cuarentena ante LecturaError"
+    ]
+  },
+  "human_decisions": []
+}

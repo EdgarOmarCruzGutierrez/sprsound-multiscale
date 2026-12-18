@@ -1,0 +1,33 @@
+task_id: SPR-015
+objective: "Preparar la reproducibilidad y la lista de preparación para publicación: entorno bloqueado, CI en verde, instrucciones de ejecución de extremo a extremo y estado de cada puerta"
+owner_role: mlops
+status: BACKLOG
+gate: G6
+context:
+  - "agents/mlops.md; cli.py check_g6 exige uv.lock o requirements.lock, LICENSE y make check en verde"
+  - "La licencia del código (LICENSE) es decisión de la persona responsable; mlops no tiene permiso de escribir LICENSE"
+  - "Los datos SPRSound (CC BY 4.0) no se versionan en git; se documenta cómo descargarlos en el mismo commit"
+inputs:
+  - "Resultados de SPR-014; entorno de SPR-007"
+paths:
+  - "docs/reproducibility.md"
+  - "reports/release_readiness.md"
+  - ".github/**"
+  - "Makefile"
+  - "requirements.lock"
+  - "uv.lock"
+allowed_actions:
+  - "Editar los archivos de paths y ejecutar make check"
+forbidden_actions:
+  - "git push o publicar"
+  - "Versionar audio o datos de SPRSound en git"
+  - "Aprobar G6"
+acceptance_criteria:
+  - "docs/reproducibility.md registra commit del código, hash del commit de SPRSound, versión de Python, archivo de bloqueo, semilla y comandos de extremo a extremo"
+  - "reports/release_readiness.md lista cada puerta como aprobada, pendiente o bloqueada, con su evidencia, e indica que las ramas wavelet y robusta no forman parte de esta entrega si siguen sin especificar"
+  - "`make check` termina con código 0 y `make gate-check G=G6` se ejecuta y su salida se cita"
+evidence_required:
+  - "Salidas de `make check` y `make gate-check G=G6`"
+  - ".harness/handoffs/SPR-015-mlops-1.json con gate G6"
+dependencies: [SPR-014]
+risk_level: low

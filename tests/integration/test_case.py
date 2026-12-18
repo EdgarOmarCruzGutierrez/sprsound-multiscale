@@ -1,12 +1,24 @@
 """Prueba del caso completo y de sus fugas típicas, en una carpeta temporal."""
 
 import pandas as pd
+import pytest
 
 from sprsound_multiscale import pipeline
 from sprsound_multiscale.features.build import build_features
+from sprsound_multiscale.ingestion.ingest import SourceError
 from sprsound_multiscale.transformations.build import clean_visits
 
+# Fallo esperado y acotado: config/sources.toml está en mode = "sprsound" (SPR-003), pero
+# transformations y features siguen siendo los de la demo. SPR-004 debe sustituir estas dos
+# pruebas por una de extremo a extremo con una miniatura de BioCAS2022 y quitar esta marca.
+DEMO_RETIRADA = pytest.mark.xfail(
+    strict=True,
+    raises=SourceError,
+    reason="Pipeline de la demo retirado al ingerir SPRSound (SPR-003); se sustituye en SPR-004",
+)
 
+
+@DEMO_RETIRADA
 def test_pipeline_end_to_end(sandbox):
     results = pipeline.run()
     silver = results["transform"]
@@ -16,6 +28,7 @@ def test_pipeline_end_to_end(sandbox):
     assert metrics["logistic"]["roc_auc"]["low"] > metrics["prevalence"]["roc_auc"]["estimate"]
 
 
+@DEMO_RETIRADA
 def test_final_uses_unseen_patients(approved):
     pipeline.run()
     seen = set(pd.read_parquet(approved / "data/03_gold/visit_features.parquet")["patient_id"])

@@ -2,6 +2,8 @@
 
 Se implementa un subconjunto; lo que no se reconoce produce un error, nunca se ignora en silencio:
 - propiedad: logicalType, required, unique, primaryKey, enum, logicalTypeOptions, relationships (foreignKey)
+- logicalType `array`: cada valor no nulo es lista o np.ndarray 1-D, numérico (entero o real) y finito; opciones
+  minItems y maxItems. Un valor que no cumple invalida su fila, no la tabla
 - tabla: quality de tipo `library` (nullValues, missingValues, invalidValues, duplicateValues, rowCount) y `text`
 """
 
@@ -11,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import yaml
 from pandas.api import types as pt
@@ -22,7 +25,10 @@ TYPE_CHECKS: dict[str, Callable] = {
     "boolean": pt.is_bool_dtype,
     "date": pt.is_datetime64_any_dtype,
     "timestamp": pt.is_datetime64_any_dtype,
+    "array": lambda s: pt.is_object_dtype(s) or s.isna().all(),
 }
+ARRAY_OPTIONS = {"minItems", "maxItems"}
+ARRAY_UNSUPPORTED = ("unique", "primaryKey", "enum", "relationships")
 OPERATORS: dict[str, Callable] = {
     "mustBe": lambda v, x: v == x,
     "mustNotBe": lambda v, x: v != x,
@@ -50,6 +56,41 @@ class Report:
     @property
     def bad_rows(self) -> pd.Series:
         return self.row_errors != ""
+
+
+def _array_size(value) -> int | str:
+    """Longitud de un valor de tipo array, o el motivo por el que no es un array 1-D numérico y finito."""
+    if not isinstance(value, (list, np.ndarray)):
+        return "no es lista ni np.ndarray"
+    try:
+        values = np.asarray(value)
+    except ValueError:
+        return "no es 1-D"
+    if values.ndim != 1:
+        return "no es 1-D"
+    if values.size and not (np.issubdtype(values.dtype, np.integer) or np.issubdtype(values.dtype, np.floating)):
+        return "no es numérico"
+    if values.size and np.issubdtype(values.dtype, np.floating) and not np.isfinite(values).all():
+        return "tiene NaN o infinito"
+    return int(values.size)
+
+
+def _check_array(name: str, col: pd.Series, prop: dict, flag: Callable) -> None:
+    if used := [key for key in ARRAY_UNSUPPORTED if prop.get(key)]:
+        raise ContractError(f"{name}: {used} no está soportado para logicalType 'array'")
+    options = prop.get("logicalTypeOptions") or {}
+    if unknown := sorted(options.keys() - ARRAY_OPTIONS):
+        raise ContractError(f"{name}: opción {unknown} no está soportada para logicalType 'array'")
+    present = col.notna()
+    sizes = col[present].map(_array_size)
+    problem = sizes.map(lambda v: isinstance(v, str)).astype(bool)
+    for reason in sorted(set(sizes[problem])):
+        flag(present & (sizes == reason).reindex(col.index, fill_value=False), f"{name} {reason}")
+    lengths = sizes[~problem].astype(int).reindex(col.index)
+    if "minItems" in options:
+        flag(lengths < options["minItems"], f"{name} con menos de {options['minItems']} elementos")
+    if "maxItems" in options:
+        flag(lengths > options["maxItems"], f"{name} con más de {options['maxItems']} elementos")
 
 
 def load_contract(path: Path) -> dict:
@@ -90,6 +131,9 @@ def check(df: pd.DataFrame, contract: dict, resolve: Callable[[str], pd.DataFram
             continue
         if prop.get("required") or prop.get("primaryKey"):
             flag(col.isna(), f"{name} nulo")
+        if logical == "array":
+            _check_array(name, col, prop, flag)
+            continue
         if prop.get("unique"):
             flag(col.notna() & col.duplicated(keep=False), f"{name} duplicado")
         if "enum" in prop:

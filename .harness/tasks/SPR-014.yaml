@@ -1,0 +1,39 @@
+task_id: SPR-014
+objective: "Abrir una sola vez la prueba oficial (intra e inter) con make final tras G3 y estimar F1 Discontinuo inter y F1 macro con IC por bootstrap agrupado por paciente para las variantes congeladas, con la diferencia pareada frente a las 62 variables y la figura de prueba inter"
+owner_role: statistician
+status: BACKLOG
+gate: G4
+context:
+  - "Requiere G3 aprobada (core/holdout.py lo exige) y protocolo congelado en G2"
+  - "holdout_max_accesses = 1; otra apertura requiere enmienda firmada por la persona responsable"
+  - "Solo llegan a la prueba las variantes declaradas en docs/statistical_plan.md"
+  - "No hay decisión de adopción: la interpretación usa el criterio comparativo de success_threshold fijado en G2"
+  - "La prueba intra puede no ser independiente por paciente (ver reports/data_integrity.md)"
+inputs:
+  - "Modelos y configuración final congelados de SPR-009 y SPR-010"
+  - "docs/statistical_plan.md"
+paths:
+  - "reports/statistical_review.md"
+allowed_actions:
+  - "Ejecutar `make final REASON=...` una sola vez"
+  - "Calcular IC por bootstrap agrupado por id_paciente con la semilla de project.toml"
+  - "Generar la figura principal de prueba inter con el código de evaluation de SPR-010"
+  - "Escribir reports/statistical_review.md"
+forbidden_actions:
+  - "Reentrenar, cambiar umbrales o seleccionar variantes después de abrir la prueba"
+  - "Abrir la prueba más de una vez sin enmienda firmada"
+  - "Mezclar métricas de CV y de prueba inter en una misma figura"
+  - "Afirmar utilidad diagnóstica o generalización fuera de SPRSound"
+  - "Aprobar G4"
+acceptance_criteria:
+  - ".harness/holdout_log.jsonl tiene exactamente las aperturas previstas en ADR-001"
+  - "reports/metrics/final.json registra el mismo protocol_sha256 que el congelado en G2 (`make gate-check G=G4` no reporta diferencia)"
+  - "reports/statistical_review.md reporta, para cada variante congelada, F1 Discontinuo inter y F1 macro con IC 95 %, la diferencia pareada frente a las 62 variables con su IC, y la prueba intra por separado con su limitación"
+  - "Se informa el número de pacientes y eventos Discontinuo que sostienen cada IC"
+  - "La figura de prueba inter dice en el título que los valores vienen de la prueba oficial inter y no contiene valores de CV"
+evidence_required:
+  - "reports/metrics/final.json y reports/statistical_review.md"
+  - "Salida de `make gate-check G=G4`"
+  - ".harness/handoffs/SPR-014-statistician-1.json con gate G4"
+dependencies: [SPR-013]
+risk_level: medium

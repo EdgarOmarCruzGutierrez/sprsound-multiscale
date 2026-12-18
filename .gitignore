@@ -10,7 +10,7 @@ dist/
 .ipynb_checkpoints/
 
 # Entornos y secretos. La plantilla .env.example SÍ se versiona.
-.venv/
+.venv
 .env
 .env.*
 !.env.example

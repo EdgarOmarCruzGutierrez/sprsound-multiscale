@@ -1,0 +1,15 @@
+{
+  "approved": {
+    "G0": {
+      "name": "Encuadre",
+      "by": "EdgarOmarCruzGutierrez",
+      "date": "2026-12-17",
+      "evidence": {
+        "project.toml": "4a79ed35eaaf588bde3a6cacdf2ab1917c7a21f581a6e7cf1d541bda31e7c00c",
+        "docs/project_plan.md": "37d7fe65bcefed8eabc62275e29c74296f738b9161205a617c5c007cdfb69dc8"
+      }
+    }
+  },
+  "amendments": [],
+  "holdout_amendments": []
+}

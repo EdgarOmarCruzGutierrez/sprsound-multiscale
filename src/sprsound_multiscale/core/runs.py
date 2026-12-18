@@ -80,3 +80,38 @@ def load_model(name: str):
     if sha256(path) != expected:
         raise OSError(f"{path.name} no coincide con su hash registrado")
     return joblib.load(path)
+
+
+def _report_name(name: str) -> str:
+    """Un nombre simple, sin carpetas: evita escribir o leer fuera de reports/."""
+    if not name or Path(name).name != name or name in {".", ".."}:
+        raise ValueError(f"nombre inválido '{name}': usa un nombre simple, sin carpetas")
+    return name
+
+
+def read_metrics(name: str) -> dict:
+    """Lee reports/metrics/<name>.json escrito por write_metrics. Devuelve {"metrics": ..., "run": ...}."""
+    path = root() / "reports" / "metrics" / f"{_report_name(name)}.json"
+    if not path.is_file():
+        raise FileNotFoundError(f"reports/metrics/{name}.json no existe; ejecuta antes la etapa que lo escribe")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(record, dict) or not {"metrics", "run"} <= record.keys():
+        raise ValueError(f"reports/metrics/{name}.json no tiene 'metrics' y 'run': no lo escribió write_metrics")
+    return {"metrics": record["metrics"], "run": record["run"]}
+
+
+def save_figure(name: str, fig) -> Path:
+    """Guarda reports/figures/<name>.png y, al lado, <name>.json con su hash y procedencia.
+
+    `fig` es cualquier objeto con `savefig(path, format=...)` (por ejemplo, una figura de matplotlib); este módulo no
+    importa matplotlib.
+    """
+    if not callable(getattr(fig, "savefig", None)):
+        raise TypeError(f"save_figure espera un objeto con método savefig y recibió {type(fig).__name__}")
+    path = root() / "reports" / "figures" / f"{_report_name(name)}.png"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, format="png")
+    if not path.is_file():
+        raise OSError(f"savefig no creó {path.name}")
+    path.with_suffix(".json").write_text(json.dumps({"sha256": sha256(path), "run": provenance()}, indent=2), encoding="utf-8")
+    return path

@@ -1,0 +1,30 @@
+task_id: SPR-013
+objective: "Revisión independiente, en una sesión distinta a la de quien implementó, de las particiones, obtener_cuadros, describir_evento, las características multiescala y su conformidad con el protocolo congelado en G2"
+owner_role: reviewer
+status: BACKLOG
+gate: G3
+context:
+  - "agents/reviewer.md; AGENTS.md sección D regla 5 (sesión distinta)"
+  - "docs/statistical_plan.md, docs/architecture.md, ADR-001, ADR-002, docs/project_plan.md (tabla de riesgos)"
+inputs:
+  - "Diff desde el commit base; handoffs de SPR-004, SPR-008, SPR-009, SPR-010 y SPR-012"
+paths:
+  - "reports/review.md"
+allowed_actions:
+  - "Leer el repositorio y ejecutar verificaciones (make check, git diff, pytest)"
+  - "Escribir reports/review.md y el handoff"
+forbidden_actions:
+  - "Modificar código, pruebas o datos"
+  - "Abrir el conjunto final"
+  - "Aprobar G3"
+acceptance_criteria:
+  - "reports/review.md lista hallazgos con severidad, ubicación, evidencia y remedio"
+  - "Se verifica que todas las corridas usan el mismo hash de particiones de gold y que ninguna escala, variante o hiperparámetro se eligió con la prueba oficial"
+  - "Se verifica que no hay assert de validación en src/, que la característica de F[:, -2] se selecciona por nombre y que los notebooks no contienen lógica propia"
+  - "Se verifica que el handoff usa un author.session distinto al de los handoffs de ml_researcher y data_engineer"
+  - "`make check` y `make gate-check G=G3` se ejecutan y su salida se cita"
+evidence_required:
+  - "reports/review.md"
+  - ".harness/handoffs/SPR-013-reviewer-1.json con gate G3"
+dependencies: [SPR-012]
+risk_level: low

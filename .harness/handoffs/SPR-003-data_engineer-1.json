@@ -1,0 +1,50 @@
+{
+  "task_id": "SPR-003",
+  "role": "data_engineer",
+  "status": "BLOCKED",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Agent SDK, claude-opus-5-5, rol data_engineer", "session": "data_engineer-spr003-2026-12-17"},
+  "scope_and_assumptions": "Se midió la fuente con la API pública de GitHub, se reescribió la ingesta para SPRSound (verificación del lote completo contra los hashes de blob del commit antes de copiar, fuente de bronze = sprsound/<carpeta de origen>, sin renombrar ni filtrar), se agregaron config/sources.toml, tests/unit/test_ingestion.py y docs/data_pipeline.md. No se descargó nada ni se escribió en bronze: el árbol del commit ocupa 3.53 GiB y descarga + bronze ≈ 7.06 GiB, por encima del límite de 2.5 GiB fijado para esta sesión (4.0 GiB libres). Elegir un subconjunto de carpetas es una decisión de alcance de la persona responsable y del architect, no del data_engineer. ADR-002 (SPR-002) no existía al trabajar; se siguió la regla del brief: archivos tal como vienen de la fuente. config/sources.toml queda en mode = \"demo\" para no romper la prueba de integración de la demo hasta SPR-004; según el coordinador, make demo-clean ya fue ejecutado con autorización humana (no lo ejecutó este agente).",
+  "changed_files": [
+    "src/sprsound_multiscale/ingestion/ingest.py",
+    "config/sources.toml",
+    "tests/unit/test_ingestion.py",
+    "docs/data_pipeline.md",
+    ".harness/handoffs/SPR-003-data_engineer-1.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "command": "curl -s https://api.github.com/repos/SJTU-YONGFU-RESEARCH-GRP/SPRSound", "exit_code": 0, "note": "size = 734724 KiB (almacenamiento comprimido con historial), default_branch = main, license CC-BY-4.0"},
+    {"kind": "observed", "command": "curl -s https://api.github.com/repos/SJTU-YONGFU-RESEARCH-GRP/SPRSound/commits/main", "exit_code": 0, "note": "commit bca1e51422a42a042441010081519610ef3845d0, fecha 2026-07-23T15:13:00Z"},
+    {"kind": "observed", "command": "curl -s .../git/trees/main?recursive=1 + suma por código", "exit_code": 0, "note": "truncated=false; 35676 archivos, 3.528 GiB; 16248 blobs únicos, 1.143 GiB; BioCAS2022 solo: 5180 archivos, 0.438 GiB; BioCAS2022-2025: 12908, 1.119 GiB"},
+    {"kind": "observed", "command": "df -h /private/tmp", "exit_code": 0, "note": "4.0 GiB disponibles"},
+    {"kind": "observed", "command": ".harness/py -m pytest -q tests/unit/test_ingestion.py", "exit_code": 0, "note": "8 passed: idempotencia del manifiesto, origin con URL y commit, licencia, synthetic=false, carpeta de origen en source, rechazo de archivo alterado, de lote incompleto y de carpeta faltante sin escribir en bronze"},
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "validate OK, lint OK, tareas y handoffs OK, 122 passed 2 skipped, evals selftest OK"},
+    {"kind": "observed", "path": "docs/data_pipeline.md", "note": "URL, commit, licencia, tamaños y conteos por carpeta oficial calculados por código desde el listado del commit (no desde archivos descargados); fecha de descarga: no hubo"},
+    {"kind": "not_verified", "note": "Criterio 1 (bronze.json con archivos reales) y criterio 2 sobre datos reales: no hay ingesta. Conteos sobre archivos descargados: no existen"}
+  ],
+  "findings": [
+    {"severity": "high", "location": "github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound @ bca1e514 frente al límite de disco de la sesión", "evidence": "Árbol completo 3.528 GiB; descarga + bronze ≈ 7.06 GiB; límite 2.5 GiB; disco libre 4.0 GiB", "consequence": "La ingesta del repositorio completo no es posible; SPR-003 no cumple su criterio 1 y G1 no puede avanzar a SPR-004/SPR-005", "remedy": "Decisión humana (con architect en ADR-002): (a) ingerir solo BioCAS2022 (train + test inter/intra, ≈ 0.88 GiB descarga + bronze, descarga parcial con git sparse-checkout descrita en docs/data_pipeline.md), (b) BioCAS2022-2025 (≈ 2.24 GiB, margen escaso con 4.0 GiB libres), o (c) liberar disco y descargar completo. Después, relanzar SPR-003 con la carpeta elegida en config/sources.toml", "state": "open"},
+    {"severity": "medium", "location": "Estructura de la fuente: Classification/, Detection/, Compression/ frente a BioCAS20xx/", "evidence": "Classification/ tiene los mismos conteos y tamaños que BioCAS2022 train/test y BioCAS2023 test; 35676 archivos pero solo 16248 contenidos únicos", "consequence": "Si se ingieren carpetas duplicadas, el mismo audio aparece con dos etiquetas de partición (p. ej. test2022 = valid_classification/2022); riesgo de fuga y de doble conteo", "remedy": "Ingerir una sola vista de la partición oficial; SPR-005 compara por hash", "state": "open"},
+    {"severity": "low", "location": "BioCAS2022/test2022_wav", "evidence": "Los 734 WAV de prueba están juntos; inter (355) e intra (379) solo se distinguen por la subcarpeta del JSON", "consequence": "silver debe tomar la partición inter/intra del JSON, no del WAV", "remedy": "SPR-004 lo implementa; el source de bronze ya conserva la subcarpeta del JSON", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "Los conteos de docs/data_pipeline.md vienen del listado del commit en la API de GitHub, no de archivos descargados",
+    "La descarga es un paso manual (no hay código de red con reintentos); la ingesta solo acepta un lote completo y, con SPRSOUND_TREE_JSON, idéntico al commit",
+    "Con mode = \"sprsound\" la prueba de integración de la demo falla hasta que SPR-004 reemplace transformations",
+    "Si ADR-002 fija otro formato de bronze, el esquema de source/origin puede cambiar"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Obtener de la persona responsable qué carpetas de SPRSound entran a bronze (opción a, b o c del hallazgo high) y confirmarlo con el architect en ADR-002; después relanzar SPR-003 (data_engineer) para descargar con sparse-checkout e ingerir",
+    "acceptance_criteria": [
+      "config/sources.toml [sprsound] folders refleja la decisión registrada",
+      "Descarga + bronze estimados por debajo del límite de disco vigente",
+      "bronze.json solo con synthetic=false, origin con URL y commit, licencia CC BY 4.0; make validate y make check con código 0"
+    ]
+  },
+  "human_decisions": [
+    "Elegir el alcance de la ingesta: solo BioCAS2022 (≈0.88 GiB), BioCAS2022-2025 (≈2.24 GiB) o repositorio completo tras liberar disco (≈7.06 GiB)",
+    "Confirmar si Patient Summary/*.csv entra a bronze (metadatos por paciente, < 0.1 MiB)"
+  ]
+}

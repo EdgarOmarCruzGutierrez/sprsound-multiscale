@@ -8,8 +8,8 @@ owner = "EdgarOmarCruzGutierrez"
 question = "¿Las características acústicas multiescala mejoran la clasificación de sonidos respiratorios pediátricos, en especial los discontinuos (crepitantes), en pacientes no vistos, frente a las 62 características espectrales convencionales?"
 archetype = "predictive"
 risk_level = "low"
-decision = "PENDIENTE"        # qué decisión cambia con el resultado, y quién la toma
-out_of_scope = "PENDIENTE"    # qué NO se va a afirmar ni construir
+decision = "Ninguna decisión de adopción en esta etapa: el resultado alimenta la comparación, en el artículo COMIA, entre las 62 características convencionales y las multiescala para la población de SPRSound. Interpreta y decide los pasos siguientes: Edgar Omar Cruz Gutiérrez."        # qué decisión cambia con el resultado, y quién la toma
+out_of_scope = "No se afirma utilidad diagnóstica ni uso clínico. No se generaliza fuera de SPRSound (otros equipos, hospitales o poblaciones adultas). No se construye aplicación, API ni servicio. El deep learning queda fuera de esta etapa y se abordará en una fase posterior."    # qué NO se va a afirmar ni construir
 
 [modifiers]
 dependence = "grouped"
@@ -18,10 +18,10 @@ sensitivity = "public"
 scale = "memory"
 
 [data]
-sources = "PENDIENTE"         # nombre y versión de cada fuente
-license = "PENDIENTE"         # qué permite: analizar, redistribuir, enviar a un modelo externo
-entity_key = "PENDIENTE"      # columna que identifica a la unidad independiente (paciente, cliente, sitio)
-time_key = "PENDIENTE"        # columna de tiempo, o "no aplica"
+sources = "SPRSound (SJTU), github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound, commit bca1e51422a42a042441010081519610ef3845d0 (main, 2026-07-23), solo la entrega BioCAS2022 (train 1,949 y test 734: inter 355, intra 379), elegida por comparabilidad con los resultados previos; decisión del responsable, 2026-12-17"         # nombre y versión de cada fuente
+license = "CC BY 4.0: permite analizar y redistribuir con atribución. Audio público y anonimizado. No se envía audio a modelos externos."         # qué permite: analizar, redistribuir, enviar a un modelo externo
+entity_key = "id_paciente"      # columna que identifica a la unidad independiente (paciente, cliente, sitio)
+time_key = "no aplica"        # columna de tiempo, o "no aplica"
 
 # Se congela al aprobar G2. Opciones válidas para este arquetipo: .harness/archetype.toml
 [evaluation]

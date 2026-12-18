@@ -1,0 +1,47 @@
+task_id: SPR-017
+objective: "Extender core con el tipo array en contratos, core/lectores.py (leer_wav, leer_json) y read_metrics/save_figure en core.runs, según docs/architecture.md sección 9, para que SPR-004 y la figura principal pasen la validación"
+owner_role: coder
+status: DONE
+gate: G1
+context:
+  - "AGENTS.md (sección B: medallion y LayerIO) y agents/coder.md"
+  - "docs/architecture.md, sección 9 (Extensiones de core/) y fila de silver/eventos.senal (sección de tablas silver)"
+  - "src/sprsound_multiscale/core/contracts.py: TYPE_CHECKS solo admite string, integer, number, boolean, date y timestamp; un tipo desconocido lanza ContractError"
+  - ".harness/validate.py, regla V05: marca open, read_text y lecturas directas fuera de ingestion y core"
+  - "src/sprsound_multiscale/core/runs.py: write_metrics, save_model y load_model ya existen; read_metrics y save_figure no"
+  - "src/sprsound_multiscale/core/layers.py: LayerIO.read_raw acepta un reader"
+  - "Bronze contiene BioCAS2022 (WAV y JSON de SPRSound); ver docs/data_pipeline.md, sección 3, para nombres de fuente"
+  - "matplotlib todavía no es dependencia (se agrega en SPR-007): save_figure no debe importarlo; recibe cualquier objeto con método savefig"
+inputs:
+  - "docs/architecture.md (SPR-002, en REVIEW: si la revisión cambia la sección 9, esta tarea se ajusta)"
+  - "Un WAV y un JSON reales de bronze solo como referencia de formato; las pruebas usan archivos sintéticos creados en tmp_path"
+paths:
+  - "src/sprsound_multiscale/core/contracts.py"
+  - "src/sprsound_multiscale/core/lectores.py"
+  - "src/sprsound_multiscale/core/runs.py"
+  - "tests/unit/test_core_extensiones.py"
+  - "reports/implementation_notes.md"
+allowed_actions:
+  - "Leer el repositorio, incluido bronze en solo lectura"
+  - "Escribir solo en paths"
+  - "Ejecutar make check, make validate y pytest"
+forbidden_actions:
+  - "Modificar data/ (bronze, silver, gold, manifiestos) o abrir el conjunto final"
+  - "Modificar .harness/policy.toml, .harness/validate.py o .harness/guard.py"
+  - "Cambiar el comportamiento existente de contracts.check, write_metrics, save_model o load_model (compatibilidad hacia atrás)"
+  - "Agregar dependencias (las agrega SPR-007)"
+  - "Escribir código de transformations, features, models o evaluation"
+  - "Aprobar puertas"
+acceptance_criteria:
+  - "core/contracts.py admite logicalType array: acepta una columna cuyos valores son lista o np.ndarray 1-D numéricos y finitos, respeta minItems y maxItems, y marca como fila inválida un valor 2-D, no numérico, con NaN o infinito, o de longitud fuera de rango; se comprueba con pruebas positivas y negativas en tests/unit/test_core_extensiones.py"
+  - "core/lectores.py define leer_wav(path) -> pd.DataFrame y leer_json(path) -> pd.DataFrame, de una fila por archivo, usables como reader de LayerIO.read_raw; leer_wav usa el módulo wave de la biblioteca estándar y lanza un error explícito si el archivo no es mono, 16 bits y 8000 Hz o si es un puntero de Git LFS; se comprueba con WAV sintéticos válidos e inválidos creados en tmp_path"
+  - "leer_wav devuelve las muestras como float32 en [-1, 1) y el número de muestras original, sin centrar ni recortar (el centrado es decisión de transformations); se comprueba con un WAV sintético de valores conocidos"
+  - "core/runs.py define read_metrics(name) -> dict, que devuelve metrics y run de un archivo escrito por write_metrics y lanza un error claro si no existe, y save_figure(name, fig) -> Path, que guarda PNG en reports/figures/ con su procedencia (core.runs.provenance) sin importar matplotlib; se comprueba con un ida y vuelta write_metrics -> read_metrics y con un objeto falso con savefig, todo en el sandbox"
+  - "Las comprobaciones de error usan raise explícito, no assert; se comprueba con `python -O -m pytest tests/unit/test_core_extensiones.py`"
+  - "`make validate` termina con código 0 (V05 no marca core/lectores.py) y `make check` termina con código 0 sin pruebas nuevas omitidas ni marcadas xfail"
+evidence_required:
+  - "Salida de `make check` y de `python -O -m pytest tests/unit/test_core_extensiones.py`"
+  - "git diff de los archivos de paths"
+  - ".harness/handoffs/SPR-017-coder-1.json con gate G1"
+dependencies: []
+risk_level: low

@@ -1,0 +1,36 @@
+{
+  "task_id": "SPR-002",
+  "role": "reviewer",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol reviewer", "session": "8fccfbc8-7900-4e6e-a0d0-fb7d3154b7a1"},
+  "scope_and_assumptions": "Vuelta 2 de revisión de SPR-002 tras SPR-002-architect-2: se comprobaron los tres hallazgos de SPR-002-reviewer-1 en docs/architecture.md, ADR-001 y ADR-002. Sesión distinta de la del architect. No se volvió a ejecutar make check porque SPR-017 y SPR-018 están modificando código en este momento; SPR-002 solo cambia documentos y su criterio es make validate. Detalle en reports/review.md, sección Vuelta 2.",
+  "changed_files": ["reports/review.md", ".harness/handoffs/SPR-002-reviewer-2.json"],
+  "evidence": [
+    {"kind": "observed", "command": "make validate", "exit_code": 0, "note": "validate: OK"},
+    {"kind": "observed", "command": "grep -nE '(^|[^0-9])(train_json|train_wav|test_json|test_wav)' docs/architecture.md docs/decisions/ADR-00[12]*.md", "exit_code": 0, "note": "Todas las coincidencias llevan el prefijo BioCAS2022/…2022; ningún nombre antiguo en una regla normativa"},
+    {"kind": "observed", "path": "docs/architecture.md", "note": "4.1 con las cinco fuentes reales, igualdad exacta y test2022_wav sin partición; 2 y 12 con conteos observados en bronze"},
+    {"kind": "observed", "path": "src/sprsound_multiscale/core/project.py", "note": "Línea 12: root() usa DS_PROJECT_ROOT; respalda la precisión de ADR-001 condición 3"},
+    {"kind": "not_verified", "note": "make check no se repitió por el trabajo en curso de SPR-017 y SPR-018; el architect informa código 0"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "docs/architecture.md 4.1 y 12.1; ADR-002", "evidence": "Hallazgo R1 de SPR-002-reviewer-1", "consequence": "—", "remedy": "Corregido en SPR-002-architect-2 y verificado", "state": "resolved"},
+    {"severity": "low", "location": "docs/architecture.md 2; ADR-001 contexto 5", "evidence": "Hallazgo R5 de SPR-002-reviewer-1", "consequence": "—", "remedy": "Corregido y verificado", "state": "resolved"},
+    {"severity": "low", "location": "ADR-001 condición 3", "evidence": "Hallazgo R6 de SPR-002-reviewer-1", "consequence": "—", "remedy": "Corregido y verificado", "state": "resolved"},
+    {"severity": "low", "location": "docs/architecture.md 4.1, párrafo bajo la tabla de fuentes", "evidence": "Bronze también tiene las fuentes sprsound (LICENSE, README.md) y sprsound/BioCAS2022 (README.md), que no están en la tabla; el texto dice que una fuente sprsound/... fuera de la tabla detiene la carga", "consequence": "Si SPR-004 recorre todas las fuentes del manifiesto, la carga falla con los README", "remedy": "El brief de SPR-004 declara esas dos fuentes como documentación excluida (o el architect las agrega a la tabla); no requiere otra vuelta de SPR-002", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "ADR-001 y ADR-002 siguen en estado propuesta hasta la aprobación de la persona responsable",
+    "Eventos (9,089) y horas de audio siguen sin recalcular en bronze (SPR-004/SPR-005)"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Mover SPR-002 a DONE y agregar al contexto de SPR-004 que las fuentes sprsound y sprsound/BioCAS2022 son documentación y se excluyen",
+    "acceptance_criteria": [
+      "SPR-002 en DONE",
+      "SPR-004 menciona de forma explícita las fuentes de documentación excluidas"
+    ]
+  },
+  "human_decisions": ["Aprobar ADR-001 y ADR-002 o pedir cambios"]
+}

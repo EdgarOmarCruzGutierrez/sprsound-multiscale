@@ -1,0 +1,35 @@
+task_id: SPR-012
+objective: "Verificar con pruebas ejecutables y casos negativos que la canalización de los Experimentos 1 y 2 no tiene fuga por paciente y que los cuadros y las características cumplen sus invariantes"
+owner_role: tester
+status: BACKLOG
+gate: G3
+context:
+  - "agents/tester.md; .harness/archetype.toml [leakage]"
+  - "docs/project_plan.md, tabla de supuestos y riesgos"
+  - "Las ramas wavelet y robusta (SPR-011) no forman parte de esta verificación; necesitarán su propio ciclo cuando se especifiquen"
+inputs:
+  - "Código y métricas de SPR-008, SPR-009 y SPR-010"
+paths:
+  - "tests/**"
+  - "reports/test_report.md"
+allowed_actions:
+  - "Escribir pruebas en tests/ y ejecutar make check y pytest (también con python -O)"
+  - "Construir datos sintéticos pequeños dentro de las pruebas"
+forbidden_actions:
+  - "Modificar src/ (los defectos se reportan como hallazgos)"
+  - "Leer o abrir data/03_gold/_holdout o ejecutar make final"
+  - "Modificar data/"
+acceptance_criteria:
+  - "Prueba negativa: un id_paciente repetido entre train y validation, o entre pliegues de CV, hace fallar la canalización"
+  - "Prueba negativa: un NaN o infinito en cualquier esquema de características hace fallar la escritura en gold"
+  - "Prueba: los pesos de clase y cualquier escalado se ajustan dentro de cada pliegue"
+  - "Prueba: models y evaluation no pueden leer filas split = 'test'"
+  - "Las pruebas de error explícito (evento vacío, entradas inválidas) pasan con `python -O -m pytest`, lo que demuestra que no dependen de assert"
+  - "Prueba con señal constante, de ceros y evento de menos de 4 ms en las cuatro escalas cortas"
+  - "reports/test_report.md lista pruebas, comandos ejecutados y resultado; `make check` termina con código 0"
+evidence_required:
+  - "Salida de `make check` y de `python -O -m pytest`"
+  - "reports/test_report.md"
+  - ".harness/handoffs/SPR-012-tester-1.json con gate G3"
+dependencies: [SPR-008, SPR-009, SPR-010]
+risk_level: low

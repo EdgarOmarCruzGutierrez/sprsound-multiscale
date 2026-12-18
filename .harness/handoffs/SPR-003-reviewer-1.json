@@ -1,0 +1,37 @@
+{
+  "task_id": "SPR-003",
+  "role": "reviewer",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Code, claude-opus-5-5, rol reviewer", "session": "8fccfbc8-7900-4e6e-a0d0-fb7d3154b7a1"},
+  "scope_and_assumptions": "Revisión independiente de ingestion/ingest.py, config/sources.toml, tests/unit/test_ingestion.py, docs/data_pipeline.md, data/manifests/bronze.json y los archivos de bronze (solo agregados por código), frente a .harness/tasks/SPR-003.yaml. Sesión distinta de la del autor (514e6409). La copia descargada ya no existe; se usó el listado del árbol del commit que guardó SPR-003. No se volvió a consultar GitHub. Detalle en reports/review.md.",
+  "changed_files": ["reports/review.md", ".harness/handoffs/SPR-003-reviewer-1.json"],
+  "evidence": [
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "validate OK (hash de bronze íntegro); 120 passed, 2 skipped, 2 xfailed (tests/integration/test_case.py, ver hallazgo low); evals selftest OK"},
+    {"kind": "observed", "path": "data/manifests/bronze.json", "note": "5369 registros; synthetic=false, license 'CC BY 4.0' y origin con URL y commit bca1e514 en los 5369; source coherente con origin en los 5369"},
+    {"kind": "observed", "path": "data/01_bronze/sprsound", "note": "Hash de blob de git y SHA-256 de cada archivo frente al listado del árbol (SHA-256 bcc6b8cb…9692, igual al documentado): 5369 coinciden, 0 difieren, 0 faltan del alcance; 0 punteros LFS; 2683/2683 WAV con cabecera RIFF"},
+    {"kind": "observed", "path": "tests/unit/test_ingestion.py", "note": "Prueba de idempotencia del manifiesto y pruebas negativas (archivo alterado, lote incompleto, carpeta faltante, listado truncado) que comprueban bronze vacío"},
+    {"kind": "observed", "path": "docs/data_pipeline.md", "note": "URL, commit, fecha de descarga, conteos por carpeta, alcance y exclusiones"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "src/sprsound_multiscale/ingestion/ingest.py run() líneas 164-166, ingest_sprsound líneas 103-104", "evidence": "Sin SPRSOUND_TREE_JSON no se verifica nada y cada archivo se registra igual con origin <repo>@bca1e514; ADR-002 decisión 3 dice que la verificación es obligatoria", "consequence": "Una reingesta futura desde otra descarga quedaría con un commit que no le corresponde, sin error. No afecta al bronze actual (verificado)", "remedy": "En mode sprsound, exigir el listado del árbol o comprobar git rev-parse HEAD de la descarga; prueba negativa de run() sin SPRSOUND_TREE_JSON que lance SourceError y deje bronze sin cambios", "state": "open"},
+    {"severity": "low", "location": "tests/integration/test_case.py líneas 11-21, 24, 31", "evidence": "xfail estricto DEMO_RETIRADA agregado desde la sesión principal (audit_log, 22:53:18Z), fuera de los paths de SPR-003 y sin handoff; el verde de make check depende de él. SPR-004 tiene el criterio de quitarlo", "consequence": "Las aserciones de fuga de la demo no corren hasta SPR-004; cambio no registrado", "remedy": "Orchestrator lo registra con autor y motivo", "state": "open"},
+    {"severity": "low", "location": ".gitignore", "evidence": ".venv/ -> .venv desde la sesión principal (21:52:56Z), sin registro", "consequence": "Cambio no trazado", "remedy": "Registrarlo junto con el anterior", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "La verificación usa el listado del árbol obtenido por SPR-003 de la API de GitHub; el revisor no lo volvió a descargar",
+    "Solo BioCAS2022 está en bronze, por decisión de la persona responsable",
+    "No se comprobó que los WAV sean audio decodificable más allá de la cabecera RIFF (lo hace leer_wav en SPR-004)"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Mover SPR-003 a DONE, registrar los cambios fuera de tarea (xfail y .gitignore), asignar la corrección del hallazgo medium de ingest.py y crear la tarea de coder de docs/architecture.md sección 9 antes de SPR-004",
+    "acceptance_criteria": [
+      "Existe un registro del cambio en test_case.py y .gitignore con autor y motivo",
+      "La corrección del hallazgo medium tiene tarea con prueba negativa",
+      "SPR-005 recibe bronze (5369 archivos, commit bca1e514) y docs/data_pipeline.md"
+    ]
+  },
+  "human_decisions": []
+}

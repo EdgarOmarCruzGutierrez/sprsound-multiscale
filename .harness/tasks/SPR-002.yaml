@@ -1,0 +1,44 @@
+task_id: SPR-002
+objective: "Definir la arquitectura de datos y de experimentos para SPRSound: tablas silver y gold, mapeo de las particiones oficiales a la columna split, ubicación por capas de obtener_cuadros y describir_evento, interfaz de extractores y estructura de COMIA_01 y COMIA_02"
+owner_role: architect
+status: DONE
+gate: G1
+context:
+  - "AGENTS.md, sección B (medallion) y agents/architect.md"
+  - "docs/project_plan.md, sección Arquitectura de la entrega: la lógica vive en src/sprsound_multiscale/ (lectura en ingestion, segmentación y cuadros en transformations, características y particiones en features, entrenamiento en models, métricas en evaluation); los notebooks de notebooks/ solo la importan"
+  - "El notebook original se conserva sin cambios en notebooks/00_antecedentes/SPRSound_proyecto.ipynb"
+  - "src/sprsound_multiscale/core/layers.py: LayerIO.ingest copia archivo por archivo; las filas split == 'test' de gold se separan en _holdout"
+  - "src/sprsound_multiscale/core/splits.py: group_split asigna test por hash; en este proyecto la prueba es la oficial de SPRSound (intra e inter) y no puede reasignarse (regla dura 2)"
+  - "src/sprsound_multiscale/core/holdout.py: holdout_max_accesses = 1; cada llamada a open_holdout cuenta como un acceso"
+  - "Los datos actuales en data/ son la demo sintética clinic_visits; se reemplazan en SPR-003"
+inputs:
+  - "Repositorio SPRSound (github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound), commit de la rama principal vigente; licencia CC BY 4.0"
+  - "docs/project_plan.md (versión reescrita según el plan de investigación COMIA)"
+  - "docs/architecture.md (plantilla actual)"
+paths:
+  - "docs/architecture.md"
+  - "docs/decisions/ADR-001-particiones-oficiales-y-holdout.md"
+  - "docs/decisions/ADR-002-formato-de-ingesta-bronze.md"
+allowed_actions:
+  - "Leer el repositorio y la estructura pública del repositorio SPRSound"
+  - "Escribir solo en paths"
+  - "Ejecutar verificaciones (make check, make status)"
+forbidden_actions:
+  - "Modificar data/01_bronze o los manifiestos"
+  - "Escribir código en src/"
+  - "Abrir el conjunto final"
+  - "Decidir métricas, exclusiones, variantes que llegan a la prueba, reglas de cuadros degenerados o escalas de 64 y 128 ms (son de SPR-006, statistician)"
+  - "Aprobar puertas"
+acceptance_criteria:
+  - "docs/architecture.md define cada tabla silver y gold con su grano (grabación o evento), columnas clave (id_paciente, id_grabacion, id_evento, clase, particion_oficial, subconjunto intra/inter, duracion_real_s) y qué componente la escribe; se comprueba leyendo el documento y con `make validate` en verde"
+  - "docs/architecture.md fija el módulo de obtener_cuadros(seg, ventana_ms, fs=8000) (transformations) y de describir_evento() y las características multiescala (features), y si features importa funciones de transformations sin violar la regla de capas de validate.py"
+  - "ADR-001 fija cómo el train oficial se divide en train/validation y pliegues de CV anidada por id_paciente, y cómo la prueba oficial intra e inter se marca split = 'test', explicando cuántas aperturas de holdout implica frente a holdout_max_accesses = 1"
+  - "ADR-002 decide si bronze guarda el archivo comprimido del commit o cada WAV/JSON por separado, y cómo se registra el hash del commit en data/manifests/bronze.json"
+  - "Se define una interfaz común de extractores (62 variables, cada escala corta, concatenación) que garantiza las mismas particiones guardadas para todas las variantes, y dónde vive el código de la figura principal (evaluation, leyendo reports/metrics/)"
+  - "Se listan las dependencias nuevas necesarias (por ejemplo XGBoost y lectura de WAV) para SPR-007 (mlops)"
+evidence_required:
+  - "Rutas de docs/architecture.md y de los ADR"
+  - "Salida de `make validate`"
+  - ".harness/handoffs/SPR-002-architect-1.json con gate G1"
+dependencies: []
+risk_level: low

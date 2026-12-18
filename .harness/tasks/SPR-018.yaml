@@ -1,0 +1,34 @@
+task_id: SPR-018
+objective: "Hacer obligatoria la verificación contra el commit en la ingesta de SPRSound (hallazgo medium de la revisión de SPR-003)"
+owner_role: data_engineer
+status: DONE
+gate: G1
+context:
+  - ".harness/handoffs/SPR-003-reviewer-1.json, hallazgo medium: sin SPRSOUND_TREE_JSON, run() no verifica nada y registra origin <repo>@bca1e514 igualmente (ingest.py, run() líneas 164-166 e ingest_sprsound líneas 103-104)"
+  - "docs/decisions/ADR-002-formato-de-ingesta-bronze.md, decisión 3: la verificación contra el commit es obligatoria"
+  - "El bronze actual (5369 archivos, commit bca1e514) ya lo verificó el revisor; esta tarea no reingiere"
+inputs:
+  - "src/sprsound_multiscale/ingestion/ingest.py y tests/unit/test_ingestion.py de SPR-003"
+paths:
+  - "src/sprsound_multiscale/ingestion/**"
+  - "tests/unit/test_ingestion.py"
+  - "docs/data_pipeline.md"
+allowed_actions:
+  - "Leer el repositorio"
+  - "Escribir solo en paths"
+  - "Ejecutar make check y pytest"
+forbidden_actions:
+  - "Reingerir o modificar bronze o su manifiesto"
+  - "Descargar SPRSound"
+  - "Abrir el conjunto final"
+  - "Aprobar puertas"
+acceptance_criteria:
+  - "En mode sprsound, run() lanza SourceError si falta SPRSOUND_TREE_JSON (o una comprobación equivalente de git rev-parse HEAD de la descarga contra el commit configurado), y bronze y su manifiesto quedan sin cambios; se comprueba con una prueba negativa nueva en tests/unit/test_ingestion.py, que compara el manifiesto antes y después en la carpeta temporal"
+  - "Las pruebas de idempotencia y las negativas de SPR-003 siguen pasando; se comprueba con `make check` en código 0"
+  - "docs/data_pipeline.md indica que la verificación es obligatoria y cómo se proporciona el listado del árbol"
+evidence_required:
+  - "Salida de `make check`"
+  - "git diff de los archivos de paths"
+  - ".harness/handoffs/SPR-018-data_engineer-1.json con gate G1"
+dependencies: [SPR-003]
+risk_level: low

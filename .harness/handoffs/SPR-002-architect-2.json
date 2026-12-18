@@ -1,0 +1,46 @@
+{
+  "task_id": "SPR-002",
+  "role": "architect",
+  "status": "PASS",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Agent SDK, claude-opus-5-5, rol architect", "session": "architect-spr002-2026-12-17"},
+  "scope_and_assumptions": "Vuelta 2 tras CHANGES_REQUESTED de SPR-002-reviewer-1. Se corrigieron los tres hallazgos sin cambiar las decisiones de diseño: (1) la regla de particion_oficial y subconjunto usa ahora las fuentes reales de bronze bajo sprsound/BioCAS2022/ por igualdad exacta con la fuente del JSON, y aclara que test2022_wav no define partición; (2) conteos de grabaciones y pacientes etiquetados como observados en bronze; (3) ADR-001 condición 3 precisa que is_demo() es falso en el repositorio real. Solo se editaron docs/architecture.md y los dos ADR. Los eventos (9,089) y las horas de audio siguen como observados en el notebook, no recalculados en bronze.",
+  "changed_files": [
+    "docs/architecture.md",
+    "docs/decisions/ADR-001-particiones-oficiales-y-holdout.md",
+    "docs/decisions/ADR-002-formato-de-ingesta-bronze.md",
+    ".harness/handoffs/SPR-002-architect-2.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "command": "make validate", "exit_code": 0, "note": "validate: OK después de las correcciones"},
+    {"kind": "observed", "command": "make check", "exit_code": 0, "note": "validate, lint, format, tareas y handoffs OK; 120 passed, 2 skipped, 2 xfailed en 326 s; evals selftest OK"},
+    {"kind": "observed", "path": "docs/data_pipeline.md", "note": "Sección 3: fuentes sprsound/BioCAS2022/train2022_wav, train2022_json, test2022_wav, test2022_json/inter_test_json, test2022_json/intra_test_json; inter ∩ intra vacía; 5,369 archivos"},
+    {"kind": "observed", "path": ".harness/handoffs/SPR-002-reviewer-1.json", "note": "Pacientes recalculados sobre bronze: train 251, inter 41, intra 162; intra ∩ train 162, inter ∩ train 0, inter ∩ intra 0"},
+    {"kind": "observed", "path": "docs/architecture.md", "note": "Sección 4.1 con tabla de las cinco fuentes y regla por igualdad exacta (fuente desconocida = error); sección 2 con conteos observados en bronze; secciones 4.4, 11 y 12 actualizadas"},
+    {"kind": "observed", "path": "docs/decisions/ADR-002-formato-de-ingesta-bronze.md", "note": "Contexto 2 y decisión 1 con los nombres BioCAS2022; test2022_wav no define partición"},
+    {"kind": "observed", "path": "docs/decisions/ADR-001-particiones-oficiales-y-holdout.md", "note": "Contexto 5 observado en bronze; condición 3 limita la prueba de run_final a la carpeta temporal de pruebas"}
+  ],
+  "findings": [
+    {"severity": "medium", "location": "docs/architecture.md 4.1 y 12.1; ADR-002 contexto 2 y decisión 1", "evidence": "Hallazgo de SPR-002-reviewer-1: nombres de carpeta inexistentes en bronze", "consequence": "SPR-004 habría implementado la regla con carpetas inexistentes", "remedy": "Regla reescrita con las fuentes reales y por igualdad exacta", "state": "resolved"},
+    {"severity": "low", "location": "docs/architecture.md 2; ADR-001 contexto 5", "evidence": "Hallazgo de SPR-002-reviewer-1: etiqueta de certeza desactualizada", "consequence": "Conteos presentados como no verificados", "remedy": "Etiquetados como observados en bronze con las cifras del revisor", "state": "resolved"},
+    {"severity": "low", "location": "ADR-001 condición 3", "evidence": "Hallazgo de SPR-002-reviewer-1: is_demo() es falso en el repositorio real", "consequence": "Una prueba de run_final en el repositorio real consumiría el único acceso", "remedy": "Condición 3 limitada a DS_PROJECT_ROOT temporal con bronze sintético", "state": "resolved"}
+  ],
+  "risks_and_limitations": [
+    "Los 9,089 eventos y las 8.16 h de audio siguen sin recalcular en bronze (SPR-004/SPR-005)",
+    "ADR-001 y ADR-002 siguen en estado propuesta hasta la aprobación de la persona",
+    "Los hallazgos abiertos de SPR-002-architect-1 que no pidió el revisor (extensión de core, criterio de assert_disjoint en SPR-009, permisos de contratos gold) siguen en manos del orchestrator y de SPR-017"
+  ],
+  "next_handoff": {
+    "role": "reviewer",
+    "question": "Vuelta 2 de revisión de SPR-002: comprobar que los tres hallazgos de SPR-002-reviewer-1 quedaron resueltos",
+    "acceptance_criteria": [
+      "Ninguna regla normativa usa train_json, test_json/ o test_wav sin el prefijo BioCAS2022/…2022",
+      "La regla de partición usa la fuente del JSON y dice que test2022_wav no define partición",
+      "make validate con código 0"
+    ]
+  },
+  "human_decisions": [
+    "Aprobar ADR-001 y ADR-002 o pedir cambios"
+  ]
+}

@@ -1,0 +1,34 @@
+task_id: SPR-007
+objective: "Agregar al entorno las dependencias de lectura de audio y de modelos (por ejemplo XGBoost) que definió el architect, con versiones exactas en el archivo de bloqueo y CI en verde"
+owner_role: mlops
+status: BACKLOG
+gate: G3
+context:
+  - "agents/mlops.md"
+  - "pyproject.toml hoy solo tiene numpy, pandas, pyarrow, pyyaml, scikit-learn y joblib; no tiene XGBoost"
+  - "No agregar librerías de wavelets hasta que SPR-011 tenga especificación"
+  - "Antes de esta tarea, el entorno tiene un defecto: el .pth de la instalación editable tiene la bandera hidden de macOS y make check falla en la etapa test; repararlo con confirmación humana"
+  - "Instalar paquetes es una acción con efecto duradero: pedir confirmación a la persona responsable antes de `make setup`"
+inputs:
+  - "Lista de dependencias de docs/architecture.md (SPR-002)"
+paths:
+  - "pyproject.toml"
+  - "requirements.lock"
+  - "uv.lock"
+  - "docs/reproducibility.md"
+allowed_actions:
+  - "Editar pyproject.toml y regenerar el archivo de bloqueo tras confirmación humana"
+  - "Ejecutar make setup y make check"
+forbidden_actions:
+  - "Agregar dependencias no justificadas en docs/architecture.md"
+  - "Agregar frameworks de deep learning (fuera de alcance en esta etapa)"
+  - "Publicar paquetes o hacer git push"
+acceptance_criteria:
+  - "pyproject.toml declara las dependencias nuevas con versión mínima y el archivo de bloqueo tiene versiones exactas"
+  - "`make check` termina con código 0 en el entorno nuevo"
+  - "docs/reproducibility.md registra versión de Python y comando de instalación"
+evidence_required:
+  - "Salida de `make check`"
+  - ".harness/handoffs/SPR-007-mlops-1.json"
+dependencies: [SPR-002]
+risk_level: low

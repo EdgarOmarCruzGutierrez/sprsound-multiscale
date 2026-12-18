@@ -1,0 +1,47 @@
+task_id: SPR-010
+objective: "Experimento 2 (COMIA_02_Multiscale): calcular 7 características por cuadro en 4, 8, 16 y 32 ms, entrenar Gradient Boosting con cada escala sola y con las cuatro concatenadas frente a las 62 variables, y producir la figura principal desde reports/metrics"
+owner_role: ml_researcher
+status: BACKLOG
+gate: G3
+context:
+  - "docs/project_plan.md, Experimento 2 y Figura principal de resultados"
+  - "Características por cuadro: RMS, amplitud máxima absoluta, curtosis, factor de cresta, tasa de cruces por cero, variación absoluta promedio y RMS de la primera diferencia"
+  - "Las escalas de 64 y 128 ms dependen de la decisión de G2 (docs/statistical_plan.md); sin decisión, 64 ms equivale a las 62 variables y 128 ms no se usa"
+  - "Mismas particiones guardadas en gold por SPR-009; comparación pareada y bootstrap por paciente según docs/statistical_plan.md"
+  - "La lógica vive en src/; notebooks/COMIA_02_Multiscale.ipynb solo importa y presenta"
+inputs:
+  - "Gold y particiones de SPR-009; obtener_cuadros de SPR-008"
+paths:
+  - "src/sprsound_multiscale/features/**"
+  - "src/sprsound_multiscale/models/**"
+  - "src/sprsound_multiscale/evaluation/**"
+  - "config/experiments/comia_02_multiscale.toml"
+  - "notebooks/COMIA_02_Multiscale.ipynb"
+  - "tests/unit/test_multiscale_features.py"
+  - "tests/unit/test_figura_principal.py"
+  - "docs/experiment_plan.md"
+  - "reports/experiments.md"
+allowed_actions:
+  - "Leer silver y gold; escribir gold solo con LayerIO desde features"
+  - "Entrenar y evaluar solo con el train oficial, en CV anidada por id_paciente"
+  - "Escribir métricas con core.runs.write_metrics"
+forbidden_actions:
+  - "Leer o abrir data/03_gold/_holdout o ejecutar make final"
+  - "Recalcular o cambiar las particiones de SPR-009"
+  - "Seleccionar escalas, variantes o hiperparámetros fuera de la CV anidada, o agregar variantes no congeladas en G2"
+  - "Usar assert para validar datos en src/"
+  - "Agregar deep learning, wavelet o agregación robusta (sin especificar)"
+acceptance_criteria:
+  - "Pruebas: cada una de las 7 características coincide con su valor calculado a mano en señales sintéticas de valor conocido, en las cuatro escalas"
+  - "Pruebas: con señal constante, señal de solo ceros y un evento de menos de 4 ms (menos de 32 muestras), curtosis y factor de cresta siguen la regla de G2 y ningún valor es NaN ni infinito"
+  - "Existen métricas de CV para 4, 8, 16 y 32 ms por separado, para la concatenación y para las 62 variables, con el mismo hash de particiones de gold registrado en cada corrida"
+  - "La figura principal es de barras agrupadas: eje X en el orden 4 ms, 8 ms, 16 ms, 32 ms, Baseline (62 variables), Multiescala; dos barras por variante (F1 macro y F1 Discontinuo); eje Y de 0 % a 100 %; barras de error con IC 95 % por bootstrap agrupado por paciente"
+  - "Prueba de la figura: lee solo reports/metrics/, indica en el título o la leyenda el conjunto (CV anidada o prueba inter), falla si recibe métricas de los dos conjuntos a la vez y marca el título si alguna métrica tiene synthetic_demo: true"
+  - "notebooks/COMIA_02_Multiscale.ipynb importa funciones de src/ y no define lógica de características"
+  - "`make check` termina con código 0"
+evidence_required:
+  - "Salida de `make check`"
+  - "reports/metrics/*.json por variante"
+  - ".harness/handoffs/SPR-010-ml_researcher-1.json con gate G3"
+dependencies: [SPR-009]
+risk_level: low

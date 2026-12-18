@@ -1,0 +1,50 @@
+{
+  "task_id": "SPR-003",
+  "role": "data_engineer",
+  "status": "CHANGES_REQUESTED",
+  "gate": "G1",
+  "date": "2026-12-17",
+  "author": {"agent": "Claude Agent SDK, claude-opus-5-5, rol data_engineer", "session": "data_engineer-spr003-2026-12-17"},
+  "scope_and_assumptions": "Levanta el BLOCKED de SPR-003-data_engineer-1 (presupuesto de disco): la persona responsable decidió ingerir solo la entrega BioCAS2022 del commit bca1e51422a42a042441010081519610ef3845d0 (project.toml [data].sources). Se descargaron solo LICENSE, README.md y BioCAS2022/ con clon parcial y sparse-checkout fijado al commit, en un directorio nuevo del scratchpad; no se ejecutó nada de lo descargado. Se ingirieron 5369 archivos en bronze con ingestion.ingest (LayerIO.ingest) tras verificar cada uno contra el hash de blob de git del árbol del commit. Formato según ADR-002 (opción A). Una sola vista: no entra Classification/. Patient Summary/*.csv no entra (está en la raíz, no en BioCAS2022; los metadatos del paciente vienen en el nombre de archivo). Los criterios de la tarea se cumplen; el estado no es PASS porque make check sale con código 2: las 2 pruebas de integración de la demo fallan con mode = \"sprsound\" (hallazgo high, a coordinar con SPR-004). No se desactivó ni se omitió ninguna prueba. Además de los archivos listados en changed_files, LayerIO.ingest escribió data/01_bronze/sprsound/** y data/manifests/bronze.json (no figuran en changed_files porque son rutas protegidas que solo escribe core).",
+  "changed_files": [
+    "config/sources.toml",
+    "docs/data_pipeline.md",
+    ".harness/handoffs/SPR-003-data_engineer-2.json"
+  ],
+  "evidence": [
+    {"kind": "observed", "command": "git clone --filter=blob:none --no-checkout --sparse ...; sparse-checkout set --no-cone /LICENSE /README.md /BioCAS2022/; checkout --detach bca1e514...", "exit_code": 0, "note": "git rev-parse HEAD = bca1e51422a42a042441010081519610ef3845d0; 5369 archivos; du: 717 MiB en total, .git 247 MiB. Disco libre al empezar: 25 GiB. Descarga + bronze ≈ 1.14 GiB < 2.5 GiB"},
+    {"kind": "observed", "command": "curl -sf .../git/trees/bca1e51422a42a042441010081519610ef3845d0?recursive=1", "exit_code": 0, "note": "SHA-256 bcc6b8cb...9692, idéntico al listado de main consultado antes; truncated=false"},
+    {"kind": "observed", "command": "SPRSOUND_DIR=... SPRSOUND_TREE_JSON=... .harness/py -m sprsound_multiscale.pipeline run ingest", "exit_code": 0, "note": "files=5369, verified_against_tree=true; train2022_wav 1949, train2022_json 1949, test2022_wav 734, inter_test_json 355, intra_test_json 379, README/LICENSE 3"},
+    {"kind": "observed", "command": "segunda ejecución de la misma ingesta + shasum -a 256 data/manifests/bronze.json", "exit_code": 0, "note": "13eabe58f06b7161b093b0bdaadd22e107991de11da6429bdc98a7b22eb9bd58 antes y después: la reingesta no cambia el manifiesto"},
+    {"kind": "observed", "path": "data/manifests/bronze.json", "note": "Leído por código: 5369 registros, 0.439 GiB; synthetic todos false; license todos 'CC BY 4.0'; origin de todos empieza con la URL del repositorio y el commit; nombres train wav = train json; test wav = inter ∪ intra json; inter ∩ intra vacío"},
+    {"kind": "observed", "command": "make validate", "exit_code": 0, "note": "validate: OK (hash de bronze íntegro)"},
+    {"kind": "observed", "command": "make check", "exit_code": 2, "note": "validate, lint, tareas y handoffs OK; test: 2 failed, 120 passed, 2 skipped en 336 s. Fallan tests/integration/test_case.py::test_pipeline_end_to_end y ::test_final_uses_unseen_patients con SourceError 'define SPRSOUND_DIR'; evals-selftest no llegó a correr"},
+    {"kind": "observed", "path": "docs/data_pipeline.md", "note": "URL, commit, licencia, fecha de descarga 2026-12-17, conteos WAV y JSON por carpeta calculados por código sobre el manifiesto, alcance y exclusiones, linaje y comandos de reproducción"},
+    {"kind": "observed", "path": "tests/unit/test_ingestion.py", "note": "8 pruebas (pasaron dentro de make check), incluida la de idempotencia del manifiesto"},
+    {"kind": "inferred", "note": "La suite pasó de 17 s a 336 s después de la ingesta; probablemente por pruebas del harness que validan bronze completo (5369 archivos). No medido por prueba"}
+  ],
+  "findings": [
+    {"severity": "high", "location": "tests/integration/test_case.py frente a config/sources.toml mode = \"sprsound\"", "evidence": "make check código 2: 2 pruebas de integración de la demo fallan con SourceError: define SPRSOUND_DIR", "consequence": "CI y make check en rojo hasta que SPR-004 reemplace transformations y la prueba de integración de la demo. Volver a mode = \"demo\" no es una salida: make pipeline reingeriría la demo sintética en bronze y G1 fallaría", "remedy": "Orchestrator coordina con SPR-004 (data_engineer) y tester: reemplazar la prueba de integración de la demo por una con una miniatura de SPRSound en la carpeta temporal (SPRSOUND_DIR apuntando a archivos inventados con la estructura de BioCAS2022), junto con las transformaciones nuevas", "state": "open"},
+    {"severity": "high", "location": ".harness/handoffs/SPR-003-data_engineer-1.json", "evidence": "BLOCKED por descarga + bronze ≈ 7.06 GiB del árbol completo", "consequence": "—", "remedy": "Resuelto: alcance reducido a BioCAS2022 por decisión de la persona; descarga + bronze ≈ 1.14 GiB", "state": "resolved"},
+    {"severity": "low", "location": "ADR-002 decisión 1 frente a la fuente usada", "evidence": "ADR-002 pone como ejemplo source = sprsound/test_json/inter_test_json; la ingesta usa sprsound/BioCAS2022/test2022_json/inter_test_json (ruta completa de la fuente)", "consequence": "SPR-004 debe usar los nombres de fuente reales al llamar read_raw", "remedy": "Architect confirma que el ejemplo de ADR-002 era ilustrativo o lo ajusta; SPR-004 toma los nombres de docs/data_pipeline.md sección 3", "state": "open"},
+    {"severity": "low", "location": "/private/tmp/claude-502/s/837027265868/scratchpad/sprsound_src", "evidence": "El guard bloquea el borrado recursivo (rm -r); no se intentó otra vía", "consequence": "717 MiB siguen ocupados en el scratchpad", "remedy": "Persona: borrar ese directorio cuando lo decida (no afecta a bronze)", "state": "open"}
+  ],
+  "risks_and_limitations": [
+    "Solo BioCAS2022: no se pueden reportar resultados sobre BioCAS2023-2025 sin otra ingesta y una decisión de SPR-006",
+    "La pertenencia inter/intra de los WAV de prueba depende de la subcarpeta del JSON; los JSON de prueba son parte del conjunto final (ADR-001)",
+    "No se comprobó que los WAV sean audio válido (solo cabecera RIFF en uno); lo verifica leer_wav en SPR-004",
+    "make check en rojo hasta SPR-004 (hallazgo high)"
+  ],
+  "next_handoff": {
+    "role": "orchestrator",
+    "question": "Coordinar con SPR-004 el reemplazo de las pruebas de integración de la demo para que make check vuelva a verde con mode = \"sprsound\", y pasar bronze a SPR-005 (data_auditor) para auditar procedencia e integridad",
+    "acceptance_criteria": [
+      "make check termina con código 0 con config/sources.toml en mode = \"sprsound\"",
+      "Ninguna prueba se omite ni se desactiva para lograrlo",
+      "SPR-005 recibe docs/data_pipeline.md y data/manifests/bronze.json (5369 archivos, commit bca1e514)"
+    ]
+  },
+  "human_decisions": [
+    "Borrar la descarga del scratchpad (/private/tmp/claude-502/s/837027265868/scratchpad/sprsound_src, 717 MiB) cuando lo decida; el guard no lo permite a este agente"
+  ]
+}

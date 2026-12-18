@@ -1,0 +1,32 @@
+# Fuentes externas que lee src/sprsound_multiscale/ingestion/ingest.py (SPR-003).
+#
+# mode = "demo"     -> la ingesta genera la demo sintética clinic_visits (estado de la plantilla).
+# mode = "sprsound" -> la ingesta copia a bronze los archivos de SPRSound desde una descarga local.
+# Se cambia a "sprsound" solo después de `make demo-clean` (confirmado por la persona responsable)
+# y cuando SPR-004 reemplace las transformaciones de la demo; si no, `make check` falla en la prueba de integración.
+[ingestion]
+mode = "sprsound"
+
+[sprsound]
+repo_url = "https://github.com/SJTU-YONGFU-RESEARCH-GRP/SPRSound"
+branch = "main"
+# Commit de la rama main consultado el 2026-12-17 con la API pública de GitHub (commits/main).
+commit = "bca1e51422a42a042441010081519610ef3845d0"
+license = "CC BY 4.0"
+# Variable de entorno con la ruta de la copia local descargada (fuera del repositorio).
+local_dir_env = "SPRSOUND_DIR"
+# Listado del árbol del commit (respuesta de la API git/trees/<commit>?recursive=1) guardado junto a la descarga.
+# Si se indica, cada archivo se verifica con su hash de blob de git antes de copiarlo a bronze.
+tree_listing_env = "SPRSOUND_TREE_JSON"
+# Carpetas de la fuente que entran a bronze (rutas relativas a la raíz del repositorio, sin renombrar).
+# Decisión de la persona responsable (2026-12-17, project.toml [data].sources): solo la entrega BioCAS2022, por
+# comparabilidad con los resultados previos. Una sola vista: no entra Classification/ (duplica BioCAS2022 y BioCAS2023),
+# ni Detection/, Compression/, BioCAS2023-2025, Patient Summary/ ni los PDF.
+folders = [
+  "BioCAS2022/train2022_wav",
+  "BioCAS2022/train2022_json",
+  "BioCAS2022/test2022_wav",
+  "BioCAS2022/test2022_json",
+]
+# Archivos sueltos que documentan la fuente (licencia y lectura). Regla de ADR-002, decisión 5.
+files = ["LICENSE", "README.md", "BioCAS2022/README.md"]

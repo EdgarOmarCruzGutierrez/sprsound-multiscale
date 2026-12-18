@@ -1,0 +1,34 @@
+task_id: SPR-001
+objective: "Crear los briefs de tarea de G1 a G6 según la ruta del arquetipo predictive, con dependencias explícitas y sin aprobar puertas"
+owner_role: orchestrator
+status: IN_PROGRESS
+gate: G0
+context:
+  - "AGENTS.md"
+  - "agents/orchestrator.md"
+  - "project.toml (G0 completo; aprobación humana de G0 pendiente)"
+  - ".harness/archetype.toml (route)"
+  - "docs/solicitud.md"
+  - "docs/project_plan.md"
+inputs:
+  - "project.toml y docs/project_plan.md en el estado del árbol de trabajo al 2026-12-17 (commit base d371be2 más cambios sin commit)"
+paths:
+  - ".harness/tasks/**"
+  - ".harness/handoffs/**"
+allowed_actions:
+  - "Leer el repositorio"
+  - "Escribir briefs en .harness/tasks/ y el handoff en .harness/handoffs/"
+  - "Ejecutar make tasks / cli.py task-check / handoff-check"
+forbidden_actions:
+  - "Aprobar cualquier puerta"
+  - "Modificar project.toml o docs/project_plan.md"
+  - "Modificar data/01_bronze"
+acceptance_criteria:
+  - "Existe un brief por rol de la ruta del arquetipo, ajustado a docs/project_plan.md reescrito; `.harness/py .harness/cli.py task-check` termina con código 0"
+  - "Pasa a REVIEW cuando `make check` termine con código 0 (hoy falla por el entorno; ver handoff SPR-001-orchestrator-1)"
+  - "Solo quedan READY las tareas sin dependencias pendientes; las demás quedan BACKLOG"
+evidence_required:
+  - "Salida de `.harness/py .harness/cli.py task-check` y `handoff-check`"
+  - ".harness/handoffs/SPR-001-orchestrator-1.json"
+dependencies: []
+risk_level: low
